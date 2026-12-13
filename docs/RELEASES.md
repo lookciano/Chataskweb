@@ -4,13 +4,15 @@ Este guia descreve como atualizar cada versão do Chatask sem misturar arquivos 
 
 ## Antes de Começar
 
-Entre na cópia local oficial:
+Em um computador novo, clone o repositório oficial:
 
 ```bash
-cd "/Users/lucianograndesertao/Documents/App Luciano/Chat Task/Repositorio/Chataskweb"
-git pull origin main
+git clone https://github.com/lookciano/Chataskweb.git
+cd Chataskweb
 pnpm install
 ```
+
+Se já tiver uma cópia local, entre nela, execute `git pull origin main` e depois `pnpm install`.
 
 Valide:
 
@@ -44,6 +46,8 @@ Depois do push:
 
 O iOS usa o mesmo app React, sincronizado via Capacitor.
 
+O código-fonte do projeto Xcode, os ícones e as configurações estão neste repositório. O IPA, archives, certificados e perfis de assinatura são gerados ou obtidos em cada Mac e não devem ser commitados. Para enviar uma atualização, entre no Xcode com a conta Apple Developer da equipe `PGKDKS7ZG8`.
+
 Passos:
 
 ```bash
@@ -54,10 +58,13 @@ pnpm ios:open
 No Xcode:
 
 1. Selecione o target `App`
-2. Faça `Product > Clean Build Folder`
-3. Rode no iPhone pelo cabo para teste
-4. Para publicar, use `Product > Archive`
-5. Envie para App Store Connect
+2. Confirme o identificador `com.lookciano.chattask`, a equipe `PGKDKS7ZG8` e a versão do app
+3. Antes de cada envio, aumente `CURRENT_PROJECT_VERSION` nas configurações Debug e Release de `ios/App/App.xcodeproj/project.pbxproj`. O último número versionado neste repositório é `22`
+4. Faça `Product > Clean Build Folder` e rode no iPhone para teste
+5. Para enviar ao TestFlight, use `Product > Archive` e distribua pelo App Store Connect
+6. No App Store Connect, aguarde o processamento e associe a compilação ao grupo de testers desejado
+
+O `Info.plist` declara `ITSAppUsesNonExemptEncryption` como `false` para o uso atual de HTTPS pelo cliente iOS. Reavalie essa declaração se adicionar criptografia própria ou bibliotecas de criptografia ao app.
 
 Quando testar login no iPhone:
 

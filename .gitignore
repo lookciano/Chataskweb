@@ -6,6 +6,8 @@
 dist/
 build/
 *.dist
+*.xcarchive/
+*.ipa
 
 # Environment variables
 .env
