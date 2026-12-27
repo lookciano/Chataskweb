@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { workflowRouter } from "./workflow";
 import * as db from "./db";
-import { taskComments, taskProgress } from "../drizzle/schema";
+import {
+  taskComments,
+  taskProgress,
+  taskStageHistory,
+} from "../drizzle/schema";
 import { targetKey } from "../shared/workflow";
 import type { TrpcContext } from "./_core/context";
 
@@ -16,9 +20,15 @@ const room = { kind: "room", taskId: 5 } as const;
 const personal = { kind: "personal", taskId: 5 } as const;
 const values = vi.fn(() => ({ onDuplicateKeyUpdate: vi.fn() }));
 const insert = vi.fn(() => ({ values }));
-const transaction = vi.fn(fn => fn({ insert }));
+const lock = vi.fn();
+const select = () => ({ from: () => ({ where: () => ({ for: lock }) }) });
+const transaction = vi.fn(fn => fn({ insert, select }));
 beforeEach(() => {
   vi.clearAllMocks();
+  lock
+    .mockReset()
+    .mockResolvedValueOnce([{ status: "pending" }])
+    .mockResolvedValue([]);
   vi.mocked(db.getDb).mockResolvedValue({ transaction });
   vi.mocked(db.getPersonalTaskById).mockResolvedValue({ userId: 7 });
   vi.mocked(db.getTaskById).mockResolvedValue({ chatRoomId: 42 });
@@ -54,11 +64,57 @@ describe("Web task workflow", () => {
   it("saves both changes in one transaction without writing to users or tasks", async () => {
     await caller.save({ ...room, stage: "in_progress", body: "  Iniciei  " });
     expect(transaction).toHaveBeenCalledTimes(1);
-    expect(insert.mock.calls).toEqual([[taskProgress], [taskComments]]);
+    expect(insert.mock.calls).toEqual([
+      [taskProgress],
+      [taskStageHistory],
+      [taskComments],
+    ]);
     expect(values.mock.calls).toEqual([
       [{ ...room, stage: "in_progress" }],
+      [
+        {
+          ...room,
+          authorId: 7,
+          fromStage: "not_started",
+          toStage: "in_progress",
+        },
+      ],
       [{ ...room, authorId: 7, body: "Iniciei" }],
     ]);
+  });
+  it("does not log no-op drops and still accepts a comment", async () => {
+    lock.mockResolvedValue([{ stage: "blocked" }]);
+    await caller.save({ ...personal, stage: "blocked", body: "Aguardando" });
+    expect(insert.mock.calls).toEqual([[taskComments]]);
+  });
+  it("records the previous stage when returning to the first column", async () => {
+    lock.mockResolvedValue([{ stage: "in_progress" }]);
+    await caller.save({ ...room, stage: "not_started" });
+    expect(values).toHaveBeenCalledWith({
+      ...room,
+      authorId: 7,
+      fromStage: "in_progress",
+      toStage: "not_started",
+    });
+  });
+  it("rejects a move after completion", async () => {
+    lock.mockReset().mockResolvedValue([{ status: "completed" }]);
+    await expect(
+      caller.save({ ...room, stage: "blocked" })
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(insert).not.toHaveBeenCalled();
+  });
+  it("protects activity and history", async () => {
+    vi.mocked(db.isRoomMember).mockResolvedValue(false);
+    await expect(caller.activity({ roomId: 42 })).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+    await expect(caller.history(room)).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+    await expect(caller.activity({ viewerId: 8 })).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
   });
   it("does not reset progress when commenting", async () => {
     await caller.save({ ...personal, body: "Revisado" });
