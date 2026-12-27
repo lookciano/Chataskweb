@@ -7,7 +7,11 @@ export interface TaskReportEntry extends ReportTask {
   assignedToName: string | null;
 }
 
-export function buildTaskReport(tasks: TaskReportEntry[], now = new Date()) {
+export function buildTaskReport(
+  tasks: TaskReportEntry[],
+  now = new Date(),
+  selectedKeys?: string[]
+) {
   const { created, completed, range } = filterReportTasks(tasks, "month", now);
   const recent = new Set(created);
   const finished = new Set(completed);
@@ -34,7 +38,7 @@ export function buildTaskReport(tasks: TaskReportEntry[], now = new Date()) {
     groups.set(key, group);
   }
 
-  const people = Array.from(groups.values(), ({ name, id, rows }) => {
+  const people = Array.from(groups, ([key, { name, id, rows }]) => {
     const homonym =
       name &&
       Array.from(groups.values()).some(g => g.id !== id && g.name === name);
@@ -46,6 +50,7 @@ export function buildTaskReport(tasks: TaskReportEntry[], now = new Date()) {
       .filter(t => t.status === "pending")
       .sort((a, b) => +new Date(a.createdAt) - +new Date(b.createdAt));
     return {
+      key,
       name: homonym && id != null ? label + " (#" + id + ")" : label,
       created: rows.filter(t => recent.has(t)).length,
       both: done.filter(t => recent.has(t)).length,
@@ -53,20 +58,38 @@ export function buildTaskReport(tasks: TaskReportEntry[], now = new Date()) {
       pending,
       other: rows.filter(t => !finished.has(t) && t.status !== "pending"),
     };
-  }).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+  })
+    .filter(person => !selectedKeys || selectedKeys.includes(person.key))
+    .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
 
+  if (
+    selectedKeys &&
+    (!selectedKeys.length || people.length !== selectedKeys.length)
+  ) {
+    throw new Error("Seleção de responsáveis inválida ou desatualizada");
+  }
   const date = now.toLocaleDateString("pt-BR");
+  const scope = !selectedKeys
+    ? ""
+    : people.length === 1
+      ? people[0].name.replace(/[\\/:*?"<>|]/g, "-").slice(0, 80) + " - "
+      : people.length + " responsáveis - ";
+  const included = people.flatMap(p => [...p.done, ...p.pending, ...p.other]);
   return {
     people,
     range,
-    recent,
+    recent: new Set(included.filter(t => recent.has(t))),
     date,
-    fileName: "Relatório de Tarefas - " + date.replaceAll("/", "-") + ".pdf",
-    totals: {
-      created: created.length,
-      done: completed.length,
-      both: completed.filter(t => recent.has(t)).length,
-      pending: tasks.filter(t => t.status === "pending").length,
-    },
+    fileName:
+      "Relatório de Tarefas - " + scope + date.replaceAll("/", "-") + ".pdf",
+    totals: people.reduce(
+      (sum, p) => ({
+        created: sum.created + p.created,
+        done: sum.done + p.done.length,
+        both: sum.both + p.both,
+        pending: sum.pending + p.pending.length,
+      }),
+      { created: 0, done: 0, both: 0, pending: 0 }
+    ),
   };
 }

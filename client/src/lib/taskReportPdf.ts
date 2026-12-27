@@ -63,15 +63,22 @@ function table(
 
 export async function downloadTaskReport(
   tasks: TaskReportEntry[],
-  room: string
+  room: string,
+  selectedKeys?: string[]
 ) {
-  const report = buildTaskReport(tasks);
+  const report = buildTaskReport(tasks, new Date(), selectedKeys);
   const { totals, people, range, recent } = report;
   const title = "Relatório de Tarefas";
   const content: Content[] = [
     { text: title, fontSize: 26, bold: true },
     {
-      text: room,
+      text: selectedKeys
+        ? room +
+          " · " +
+          (people.length === 1
+            ? people[0].name
+            : people.length + " responsáveis selecionados")
+        : room,
       fontSize: 15,
       color: teal,
       bold: true,

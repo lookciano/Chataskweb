@@ -1,4 +1,6 @@
 import { useState, useMemo } from "react";
+import { buildTaskReport } from "@shared/taskReport";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { useLocation } from "wouter";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -78,8 +80,17 @@ export default function ProductivityReport() {
   const [generating, setGenerating] = useState(false);
   const room = roomsQuery.data?.find(room => room.id === selectedRoom);
 
+  const [pdfOpen, setPdfOpen] = useState(false);
+  const [pdfKeys, setPdfKeys] = useState<string[] | undefined>();
+  const pdfPeople = useMemo(
+    () => pdfOpen ? buildTaskReport(tasksQuery.data ?? []).people : [],
+    [pdfOpen, tasksQuery.data]
+  );
+  const validSelection = !pdfKeys || (pdfKeys.length > 0 &&
+    pdfKeys.every(key => pdfPeople.some(person => person.key === key)));
+
   async function exportPdf() {
-    if (!room || generating) return;
+    if (!room || generating || !validSelection) return;
     setGenerating(true);
     try {
       const [{ downloadTaskReport }, result] = await Promise.all([
@@ -87,9 +98,10 @@ export default function ProductivityReport() {
         tasksQuery.refetch({ throwOnError: true }),
       ]);
       if (!result.data) throw new Error("Sem dados da sala");
-      await downloadTaskReport(result.data, room.name);
+      await downloadTaskReport(result.data, room.name, pdfKeys);
+      setPdfOpen(false);
     } catch {
-      toast.error("Não foi possível gerar o PDF. Confira a conexão e tente novamente.");
+      toast.error("Não foi possível gerar o PDF. Confira a seleção e a conexão e tente novamente.");
     } finally {
       setGenerating(false);
     }
@@ -284,15 +296,57 @@ export default function ProductivityReport() {
             </SelectContent>
           </Select>
           <Button
-            disabled={!room || generating}
-            onClick={exportPdf}
+            disabled={!room || generating || !tasksQuery.data}
+            onClick={() => { setPdfKeys(undefined); setPdfOpen(true); }}
             className="h-10 w-full bg-teal-700 text-white hover:bg-teal-800 md:ml-auto md:w-auto"
             aria-describedby="pdf-scope"
           >
             <FileDown /> {generating ? "Gerando PDF…" : "Gerar relatório em PDF"}
           </Button>
+          <Dialog open={pdfOpen} onOpenChange={open => { if (!generating) setPdfOpen(open); }}>
+            <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
+              <DialogHeader>
+                <DialogTitle>Relatório em PDF</DialogTitle>
+                <DialogDescription>
+                  {room?.name} · Criações e conclusões dos últimos 30 dias e todas as pendências.
+                </DialogDescription>
+              </DialogHeader>
+              <fieldset disabled={generating} className="min-w-0">
+                <legend className="mb-2 font-medium">Responsáveis</legend>
+                <label className="flex cursor-pointer items-center gap-3 rounded-lg bg-teal-50 p-3 font-medium text-teal-900">
+                  <input type="checkbox" className="size-4 accent-teal-700" checked={!pdfKeys}
+                    onChange={e => setPdfKeys(e.target.checked ? undefined : [])} />
+                  Todos da sala
+                </label>
+                <div className="max-h-[35dvh] overflow-y-auto divide-y">
+                  {pdfPeople.map(person => (
+                    <label key={person.key} className="flex cursor-pointer items-center gap-3 p-3 hover:bg-slate-50">
+                      <input type="checkbox" className="size-4 shrink-0 accent-teal-700"
+                        checked={pdfKeys?.includes(person.key) ?? false}
+                        onChange={e => setPdfKeys(e.target.checked
+                          ? [...(pdfKeys ?? []), person.key]
+                          : pdfKeys?.filter(key => key !== person.key))} />
+                      <span className="break-words min-w-0">{person.name}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <p className="text-sm text-slate-600" aria-live="polite">
+                {!pdfKeys ? "Marque um nome para gerar um PDF individual."
+                  : !validSelection ? "Selecione um responsável disponível ou todos da sala."
+                  : pdfKeys.length === 1 ? "O PDF incluirá apenas as tarefas do responsável selecionado."
+                  : `Um único PDF reunirá os ${pdfKeys.length} responsáveis selecionados.`}
+              </p>
+              <DialogFooter>
+                <Button variant="outline" disabled={generating} onClick={() => setPdfOpen(false)}>Cancelar</Button>
+                <Button className="bg-teal-700 hover:bg-teal-800" disabled={generating || !validSelection} onClick={exportPdf}>
+                  <FileDown /> {generating ? "Gerando PDF…" : "Baixar PDF"}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
           <p id="pdf-scope" className="w-full text-sm text-slate-600 md:text-right">
-            {room ? "O PDF reúne todos os responsáveis da sala, as criações e conclusões dos últimos 30 dias e todas as pendências, independentemente dos filtros da tela." : "Selecione uma sala para gerar o PDF."}
+            {room ? "Escolha os responsáveis ao gerar o PDF. O período do PDF é de 30 dias e inclui todas as pendências." : "Selecione uma sala para gerar o PDF."}
           </p>
         </div>
 

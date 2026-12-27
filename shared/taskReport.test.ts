@@ -67,3 +67,33 @@ describe("Relatório de Tarefas", () => {
     expect(buildTaskReport([], now).people).toEqual([]);
   });
 });
+
+describe("Seleção de responsáveis do PDF", () => {
+  const tasks = [
+    task(1, { createdAt: old }),
+    task(2, { assignedToId: 2, status: "completed", completedAt: now }),
+    task(3, { assignedToId: null, assignedToName: null }),
+    task(4, { assignedToId: null, assignedToName: "João / SP" }),
+  ];
+  it("isola homônimos inclusive nos totais e no nome do arquivo", () => {
+    const r = buildTaskReport(tasks, now, ["id-1"]);
+    expect(r.people.map(p => p.name)).toEqual(["Ana (#1)"]);
+    expect(r.totals).toEqual({ created: 0, done: 0, both: 0, pending: 1 });
+    expect(r.recent.size).toBe(0);
+    expect(r.fileName).toBe("Relatório de Tarefas - Ana (#1) - 31-05-2026.pdf");
+  });
+  it("combina apenas os grupos selecionados", () => {
+    const r = buildTaskReport(tasks, now, ["id-2", "name-"]);
+    expect(r.people.map(p => p.name)).toEqual(["Ana (#2)", "Sem responsável"]);
+    expect(r.totals).toEqual({ created: 2, done: 1, both: 1, pending: 1 });
+  });
+  it("aceita nomes sem cadastro e remove barras do arquivo", () => {
+    expect(buildTaskReport(tasks, now, ["name-joão / sp"]).fileName).toContain(
+      "João - SP"
+    );
+  });
+  it("não gera relatório geral com seleção vazia ou desatualizada", () => {
+    expect(() => buildTaskReport(tasks, now, [])).toThrow();
+    expect(() => buildTaskReport(tasks, now, ["id-1", "id-9"])).toThrow();
+  });
+});
