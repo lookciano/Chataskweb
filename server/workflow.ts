@@ -1,8 +1,9 @@
-import { and, desc, eq, isNotNull, or } from "drizzle-orm";
+import { inArray, and, desc, eq, getTableColumns, or } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { stages, type Target, type Stage } from "../shared/workflow";
 import {
+  taskStageHistory,
   taskComments,
   taskProgress,
   chatRoomParticipants,
@@ -41,73 +42,131 @@ const fields = {
   taskId: taskProgress.taskId,
   stage: taskProgress.stage,
 };
+type Author = { displayName: string | null; name: string | null };
+type Change = typeof taskStageHistory.$inferSelect & Author;
+type Comment = typeof taskComments.$inferSelect & Author;
+const author = { displayName: users.displayName, name: users.name };
+function changes(
+  db: Awaited<ReturnType<typeof database>>,
+  filter: ReturnType<typeof and>
+): Promise<Change[]> {
+  return db
+    .select({ ...getTableColumns(taskStageHistory), ...author })
+    .from(taskStageHistory)
+    .leftJoin(users, eq(users.id, taskStageHistory.authorId))
+    .where(filter)
+    .orderBy(desc(taskStageHistory.createdAt), desc(taskStageHistory.id));
+}
+const scope = z.object({
+  viewerId: z.number().int().positive().optional(),
+  roomId: z.number().int().positive().optional(),
+});
+async function checkScope(userId: number, input: z.infer<typeof scope>) {
+  if (input.viewerId !== undefined && input.viewerId !== userId)
+    throw new TRPCError({ code: "FORBIDDEN" });
+  if (input.roomId && !(await isRoomMember(input.roomId, userId)))
+    throw new TRPCError({ code: "FORBIDDEN" });
+}
+// Both overview and activity use the same authorized task IDs. A prior assignment
+// alone never grants access after leaving a room.
+function visibleTasks(
+  db: Awaited<ReturnType<typeof database>>,
+  userId: number,
+  roomId?: number
+) {
+  const roomIds = db
+    .select({ id: tasks.id })
+    .from(tasks)
+    .where(
+      and(
+        eq(tasks.status, "pending"),
+        roomId
+          ? eq(tasks.chatRoomId, roomId)
+          : and(
+              eq(tasks.assignedToId, userId),
+              or(
+                inArray(
+                  tasks.chatRoomId,
+                  db
+                    .select({ id: roomMembers.chatRoomId })
+                    .from(roomMembers)
+                    .where(
+                      and(
+                        eq(roomMembers.userId, userId),
+                        eq(roomMembers.status, "approved")
+                      )
+                    )
+                ),
+                inArray(
+                  tasks.chatRoomId,
+                  db
+                    .select({ id: chatRoomParticipants.chatRoomId })
+                    .from(chatRoomParticipants)
+                    .where(eq(chatRoomParticipants.userId, userId))
+                )
+              )
+            )
+      )
+    );
+  const personalIds = db
+    .select({ id: personalTasks.id })
+    .from(personalTasks)
+    .where(
+      and(eq(personalTasks.userId, userId), eq(personalTasks.status, "pending"))
+    );
+  return (
+    table: typeof taskProgress | typeof taskComments | typeof taskStageHistory
+  ) =>
+    or(
+      and(eq(table.kind, "room"), inArray(table.taskId, roomIds)),
+      roomId
+        ? undefined
+        : and(eq(table.kind, "personal"), inArray(table.taskId, personalIds))
+    );
+}
 export const workflowRouter = router({
   overview: protectedProcedure
-    .input(
-      z.object({
-        viewerId: z.number().int().positive().optional(),
-        roomId: z.number().int().positive().optional(),
-      })
-    )
+    .input(scope)
     .query(async ({ ctx, input }): Promise<Progress[]> => {
-      const userId = ctx.user.id;
-      // Scope the browser cache to the current identity. Only the session grants access.
-      if (input.viewerId !== undefined && input.viewerId !== userId)
-        throw new TRPCError({ code: "FORBIDDEN" });
-      if (input.roomId && !(await isRoomMember(input.roomId, userId)))
-        throw new TRPCError({ code: "FORBIDDEN" });
+      await checkScope(ctx.user.id, input);
       const db = await database();
-      if (input.roomId) {
-        return db
-          .select(fields)
-          .from(taskProgress)
-          .innerJoin(tasks, eq(tasks.id, taskProgress.taskId))
-          .where(
-            and(
-              eq(taskProgress.kind, "room"),
-              eq(tasks.chatRoomId, input.roomId)
-            )
-          );
-      }
-      // An assignment alone does not grant access after leaving a room.
-      const assigned = await db
-        .selectDistinct(fields)
-        .from(taskProgress)
-        .innerJoin(tasks, eq(tasks.id, taskProgress.taskId))
-        .leftJoin(
-          roomMembers,
-          and(
-            eq(roomMembers.chatRoomId, tasks.chatRoomId),
-            eq(roomMembers.userId, userId),
-            eq(roomMembers.status, "approved")
-          )
-        )
-        .leftJoin(
-          chatRoomParticipants,
-          and(
-            eq(chatRoomParticipants.chatRoomId, tasks.chatRoomId),
-            eq(chatRoomParticipants.userId, userId)
-          )
-        )
-        .where(
-          and(
-            eq(taskProgress.kind, "room"),
-            eq(tasks.assignedToId, userId),
-            or(isNotNull(roomMembers.id), isNotNull(chatRoomParticipants.id))
-          )
-        );
-      const own = await db
+      return db
         .select(fields)
         .from(taskProgress)
-        .innerJoin(personalTasks, eq(personalTasks.id, taskProgress.taskId))
-        .where(
-          and(
-            eq(taskProgress.kind, "personal"),
-            eq(personalTasks.userId, userId)
-          )
-        );
-      return [...assigned, ...own];
+        .where(visibleTasks(db, ctx.user.id, input.roomId)(taskProgress));
     }),
+  activity: protectedProcedure
+    .input(scope)
+    .query(
+      async ({
+        ctx,
+        input,
+      }): Promise<{ comments: Comment[]; history: Change[] }> => {
+        await checkScope(ctx.user.id, input);
+        const db = await database();
+        const visible = visibleTasks(db, ctx.user.id, input.roomId);
+        const [comments, history] = await Promise.all([
+          db
+            .select({ ...getTableColumns(taskComments), ...author })
+            .from(taskComments)
+            .leftJoin(users, eq(users.id, taskComments.authorId))
+            .where(visible(taskComments))
+            .orderBy(desc(taskComments.id)),
+          changes(db, visible(taskStageHistory)),
+        ]);
+        return { comments, history };
+      }
+    ),
+  history: protectedProcedure.input(target).query(async ({ ctx, input }) => {
+    await authorize(ctx.user.id, input);
+    return changes(
+      await database(),
+      and(
+        eq(taskStageHistory.kind, input.kind),
+        eq(taskStageHistory.taskId, input.taskId)
+      )
+    );
+  }),
   comments: protectedProcedure.input(target).query(
     async ({
       ctx,
@@ -156,11 +215,43 @@ export const workflowRouter = router({
       const db = await database();
       const { kind, taskId, stage, body } = input;
       await db.transaction(async (tx: typeof db) => {
-        if (stage)
-          await tx
-            .insert(taskProgress)
-            .values({ kind, taskId, stage })
-            .onDuplicateKeyUpdate({ set: { stage } });
+        if (stage) {
+          // Lock the parent even on the first move, when progress has no row yet.
+          const parent = kind === "room" ? tasks : personalTasks;
+          const [task] = await tx
+            .select({ status: parent.status })
+            .from(parent)
+            .where(eq(parent.id, taskId))
+            .for("update");
+          if (task?.status !== "pending")
+            throw new TRPCError({
+              code: "CONFLICT",
+              message: "A tarefa não está mais aberta.",
+            });
+          const [current] = await tx
+            .select({ stage: taskProgress.stage })
+            .from(taskProgress)
+            .where(
+              and(eq(taskProgress.kind, kind), eq(taskProgress.taskId, taskId))
+            )
+            .for("update");
+          const fromStage: Stage = current?.stage ?? "not_started";
+          if (stage !== fromStage) {
+            await tx
+              .insert(taskProgress)
+              .values({ kind, taskId, stage })
+              .onDuplicateKeyUpdate({ set: { stage } });
+            await tx
+              .insert(taskStageHistory)
+              .values({
+                kind,
+                taskId,
+                authorId: ctx.user.id,
+                fromStage,
+                toStage: stage,
+              });
+          }
+        }
         if (body)
           await tx
             .insert(taskComments)

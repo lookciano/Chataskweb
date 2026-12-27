@@ -86,6 +86,16 @@ export async function ensureProductionSchema(connection: Connection): Promise<vo
       stage ENUM('not_started','in_progress','blocked') NOT NULL,
       UNIQUE KEY progress_target (kind, taskId)
     )`,
+    `CREATE TABLE IF NOT EXISTS taskStageHistory (
+      id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      kind ENUM('room','personal') NOT NULL,
+      taskId INT NOT NULL,
+      authorId INT NOT NULL,
+      fromStage ENUM('not_started','in_progress','blocked') NOT NULL,
+      toStage ENUM('not_started','in_progress','blocked') NOT NULL,
+      createdAt TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+      KEY history_target (kind, taskId, id)
+    )`,
     `CREATE TABLE IF NOT EXISTS taskComments (
       id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
       kind ENUM('room','personal') NOT NULL,

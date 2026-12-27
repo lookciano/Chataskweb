@@ -210,3 +210,13 @@ export const taskComments = mysqlTable("taskComments", {
   body: text("body").notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 }, t => [index("comments_target").on(t.kind, t.taskId, t.id)]);
+
+export const taskStageHistory = mysqlTable("taskStageHistory", {
+  id: int("id").autoincrement().primaryKey(),
+  kind: mysqlEnum("kind", ["room", "personal"]).notNull(),
+  taskId: int("taskId").notNull(),
+  authorId: int("authorId").notNull(),
+  fromStage: mysqlEnum("fromStage", ["not_started", "in_progress", "blocked"]).notNull(),
+  toStage: mysqlEnum("toStage", ["not_started", "in_progress", "blocked"]).notNull(),
+  createdAt: timestamp("createdAt", { fsp: 3 }).defaultNow().notNull(),
+}, t => [index("history_target").on(t.kind, t.taskId, t.id)]);
