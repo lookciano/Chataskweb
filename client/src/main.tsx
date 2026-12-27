@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import superjson from "superjson";
 import { Capacitor } from "@capacitor/core";
 import { getAuthSessionToken } from "@/_core/authSession";
+import {Travel,isIOS} from "./components/Travel";
 import App from "./App";
 import "./index.css";
 
@@ -92,6 +93,7 @@ const trpcClient = trpc.createClient({
 createRoot(document.getElementById("root")!).render(
   <trpc.Provider client={trpcClient} queryClient={queryClient}>
     <QueryClientProvider client={queryClient}>
+      {isIOS && <Travel url={trpcUrl} />}
       <App />
     </QueryClientProvider>
   </trpc.Provider>
