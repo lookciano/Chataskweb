@@ -1,8 +1,8 @@
 # Kanban no navegador
 
-Abra **Tarefas** em uma sala ou **Minhas Tarefas** e escolha **Kanban**. O quadro segue os filtros das listas e mostra apenas tarefas abertas. Selecione um cartão ou a bolinha da lista para alterar o status, comentar ou fazer ambos. Os comentários da sala são compartilhados com os membros. Os pessoais ficam disponíveis apenas para o proprietário.
+Abra **Tarefas** em uma sala ou **Minhas Tarefas** e escolha **Kanban**. O quadro segue os filtros das listas e mostra as tarefas abertas e uma quarta coluna de consulta para as concluídas. Selecione um cartão ou a bolinha da lista para alterar o status, comentar ou fazer ambos. Os comentários da sala são compartilhados com os membros. Os pessoais ficam disponíveis apenas para o proprietário.
 
-No computador, arraste o cartão até a coluna desejada. No celular, arraste pela alça no canto do cartão e solte sobre a coluna ou a opção na parte inferior. O restante do cartão continua disponível para rolar a tela. Também é possível abrir o cartão pelo teclado e escolher o status no editor.
+No computador, arraste o cartão entre as três colunas de tarefas abertas. No celular, arraste pela alça no canto do cartão e solte sobre a coluna ou a opção na parte inferior. O restante do cartão continua disponível para rolar a tela. Também é possível abrir o cartão pelo teclado e escolher o status no editor.
 
 O cartão mostra os comentários, com autor e horário, e a data da última mudança registrada. Abra-o para consultar **Histórico de status**. Cada mudança entre as três colunas registra origem, destino, autor e horário do servidor, exibido na hora local do navegador. Comentar ou soltar na mesma coluna não cria uma transição. O histórico começa com a implantação do recurso, sem inferir datas para alterações anteriores.
 
@@ -11,8 +11,9 @@ O cartão mostra os comentários, com autor e horário, e a data da última muda
 | Não iniciada | Cinza |
 | Em andamento | Azul |
 | Com pendência | Vermelho |
+| Concluídas (consulta) | Verde |
 
-A conclusão continua na lista. O histórico de comentários pode ser consultado na aba de concluídas. Ao reabrir, a tarefa recupera o último status de andamento. Sem registro de andamento, vale “Não iniciada”. O cliente Capacitor não exibe o quadro.
+A conclusão e a reabertura continuam na lista. A coluna Concluídas não aceita arrastar e soltar. Abra um cartão concluído para consultar os comentários e o histórico. Ao reabrir, a tarefa recupera o último status de andamento. Sem registro de andamento, vale “Não iniciada”. O cliente Capacitor não exibe o quadro.
 
 ## Implantação e verificação
 

@@ -102,7 +102,6 @@ export default function ProductivityReport() {
     () => [...filteredCreatedTasks, ...filteredCompletedTasks.filter((task) => !filteredCreatedTasks.some((created) => created.id === task.id))],
     [filteredCreatedTasks, filteredCompletedTasks],
   );
-  const periodLabel = period === "week" ? "Últimos 7 dias" : period === "month" ? "Últimos 30 dias" : period === "quarter" ? "Últimos 90 dias" : "Todo o período";
 
   const allResponsibles = useMemo(() => {
     const responsibles = new Set<string>();
@@ -262,9 +261,6 @@ export default function ProductivityReport() {
               <SelectItem value="all">Todo o período</SelectItem>
             </SelectContent>
           </Select>
-          <Badge variant="outline" className="h-10 px-3 flex items-center text-slate-600">
-            {periodLabel}
-          </Badge>
         </div>
 
         {selectedRoom && (

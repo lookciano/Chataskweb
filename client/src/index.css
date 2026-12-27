@@ -83,22 +83,10 @@
   --primary-foreground: rgb(255 255 255);
   --sidebar-primary: rgb(74 187 190);
   --sidebar-primary-foreground: rgb(255 255 255);
-  --background: oklch(0.141 0.005 285.823);
-  --foreground: oklch(0.85 0.005 65);
-  --card: oklch(0.21 0.006 285.885);
-  --card-foreground: oklch(0.85 0.005 65);
-  --popover: oklch(0.21 0.006 285.885);
-  --popover-foreground: oklch(0.85 0.005 65);
   --secondary: oklch(0.24 0.006 286.033);
   --secondary-foreground: oklch(0.7 0.005 65);
-  --muted: oklch(0.274 0.006 286.033);
-  --muted-foreground: oklch(0.705 0.015 286.067);
-  --accent: oklch(0.274 0.006 286.033);
-  --accent-foreground:  oklch(0.92 0.005 65);
   --destructive: oklch(0.704 0.191 22.216);
   --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.488 0.243 264.376);
   --chart-1: oklch(0.72 0.18 195);
   --chart-2: oklch(0.62 0.20 195);
@@ -111,6 +99,30 @@
   --sidebar-accent-foreground:  oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: rgb(74 187 190);
+  color-scheme: dark;
+  --background: #0b1421;
+  --foreground: #e6edf5;
+  --card: #152235;
+  --card-foreground: var(--foreground);
+  --popover: #19293c;
+  --popover-foreground: var(--foreground);
+  --muted: #203248;
+  --muted-foreground: #aec0d4;
+  --accent: #233b50;
+  --accent-foreground: var(--foreground);
+  --border: #30435a;
+  --input: var(--border);
+  --color-slate-50: #0e1928;
+  --color-slate-100: #1b2c40;
+  --color-slate-200: #30435a;
+  --color-slate-300: #536983;
+  --color-slate-400: #98adc4;
+  --color-slate-500: #adbed2;
+  --color-slate-600: #c1cfdf;
+  --color-slate-700: #d3deeb;
+  --color-slate-800: #e1eaf4;
+  --color-slate-900: #f3f7fc;
+  --color-teal-600: #007c73;
 }
 
 @layer base {
@@ -177,4 +189,56 @@
       max-width: 1280px; /* Standard content width */
     }
   }
+}
+
+/* Keep the same action glyphs in the chat, menus and dialogs. */
+:is(button, [role="menuitem"], a) > svg.lucide,
+button.icon-action svg,
+input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+button.icon-action,
+button[data-slot="dialog-close"] {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  flex-shrink: 0;
+}
+button:focus-visible {
+  outline: 2px solid var(--color-teal-600);
+  outline-offset: 3px;
+  opacity: 1;
+}
+
+:root:not(.dark) {
+  --color-slate-400: #65768d;
+  --color-slate-500: #53657c;
+  --color-teal-600: #007c73;
+}
+
+/* Keep white foregrounds on solid message bubbles and primary actions. */
+.dark body { background: var(--background); color: var(--foreground); }
+.dark .bg-white, .dark .bg-white\/80 { background-color: var(--card); }
+.dark .via-white { --tw-gradient-via: var(--card); }
+.dark .to-teal-50 { --tw-gradient-to: #102f36; }
+.dark :is(.bg-gray-50, .bg-gray-100) { background-color: var(--muted); }
+.dark :is(.text-gray-500, .text-gray-600, .text-gray-700, .text-gray-800, .text-gray-900) { color: var(--foreground); }
+.dark :is(.bg-teal-50, .bg-teal-50\/60, .bg-teal-50\/80, .bg-teal-50\/90, .bg-teal-100, .hover\:bg-teal-50:hover, .hover\:bg-teal-100:hover) { background-color: #113c40; }
+.dark :is(.text-teal-600, .text-teal-700, .text-teal-800, .text-teal-900, .hover\:text-teal-700:hover) { color: #77e2d4; }
+.dark :is(.bg-red-100, .bg-red-50, .bg-red-50\/60, .hover\:bg-red-50:hover) { background-color: #45212d; }
+.dark :is(.text-red-500, .text-red-600, .text-red-700, .text-red-800) { color: #ff9caa; }
+.dark .bg-slate-900 { background-color: #101c2b; }
+
+.dark :is(.bg-amber-50\/60, .bg-amber-50, .bg-amber-100, .bg-yellow-50, .bg-yellow-100, .bg-orange-100) { background-color: #432e16; }
+.dark :is(.text-amber-700, .text-amber-800, .text-orange-600, .text-yellow-600, .text-yellow-800) { color: #ffd18a; }
+.dark :is(.bg-green-50, .bg-green-100) { background-color: #103927; }
+.dark :is(.text-green-600, .text-green-800) { color: #81e5ac; }
+.dark .bg-blue-50 { background-color: #172e50; }
+.dark .text-blue-600 { color: #97c9ff; }
+.dark [data-slot="tabs-trigger"][data-state="active"] {
+  background: #134643;
+  color: #b3f8ec;
+  border-color: #267873;
 }

@@ -19,17 +19,20 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { stages, targetKey, type Target, type Stage } from "@shared/workflow";
 
+const columns = [...stages, "completed"] as const;
 const labels = {
+  completed: "Concluídas",
   not_started: "Não iniciada",
   in_progress: "Em andamento",
   blocked: "Com pendência",
 };
 const colors = {
+  completed: "bg-emerald-500",
   not_started: "bg-gray-400",
   in_progress: "bg-blue-500",
   blocked: "bg-red-500",
 };
-function Dot({ stage }: { stage: Stage }) {
+function Dot({ stage }: { stage: (typeof columns)[number] }) {
   return (
     <span
       aria-hidden
@@ -228,7 +231,7 @@ export function useTaskWorkflow(
         type="button"
         title={title}
         aria-label={title}
-        className="inline-flex size-7 align-middle items-center justify-center rounded-full hover:bg-slate-100"
+        className="inline-flex size-5 align-middle items-center justify-center rounded-full hover:bg-slate-100"
         onClick={e => {
           e.stopPropagation();
           if (active && !overview.data) {
@@ -260,7 +263,7 @@ export function useTaskWorkflow(
     ) : null;
   function dialogs(items: Item[], name: string) {
     if (!web) return null;
-    const pending = board ? items.filter(t => t.status === "pending") : [];
+    const openCount = items.filter(t => t.status === "pending").length;
     return (
       <>
         {board && (
@@ -269,7 +272,7 @@ export function useTaskWorkflow(
               <header className="px-5 py-4 bg-white border-b pr-12">
                 <DialogTitle className="text-xl">Kanban</DialogTitle>
                 <DialogDescription className="truncate">
-                  {name} · {pending.length} em aberto
+                  {name} · {openCount} em aberto
                 </DialogDescription>
               </header>
               {!overview.data ? (
@@ -280,7 +283,7 @@ export function useTaskWorkflow(
                 </p>
               ) : (
                 <Board
-                  items={pending}
+                  items={items}
                   viewerId={userId!}
                   roomId={mine ? undefined : (roomId ?? undefined)}
                   stageOf={stageOf}
@@ -438,11 +441,11 @@ function Board({
         ) : (
           <>
             <span className="hidden md:inline">
-              Arraste um cartão para mudar o status ou clique para ver o
-              histórico.
+              Arraste tarefas abertas entre as três primeiras colunas. Para
+              concluir ou reabrir, use a lista.
             </span>
             <span className="md:hidden">
-              Arraste pela alça ⠿ ou toque no cartão para editar.
+              Arraste tarefas abertas pela alça ⠿. Conclua ou reabra pela lista.
             </span>
           </>
         )}
@@ -476,13 +479,18 @@ function Board({
           </div>
         </>
       )}
-      <div className="grid flex-1 min-h-0 gap-4 p-4 overflow-y-auto md:grid-cols-3 content-start md:content-stretch">
-        {stages.map(s => {
-          const cards = items.filter(t => stageOf(t) === s);
+      <div className="grid flex-1 min-h-0 gap-4 p-4 overflow-y-auto md:grid-cols-4 content-start md:content-stretch">
+        {columns.map(s => {
+          const done = s === "completed";
+          const cards = items.filter(t =>
+            done
+              ? t.status === "completed"
+              : t.status === "pending" && stageOf(t) === s
+          );
           return (
             <section
               key={s}
-              data-stage={s}
+              data-stage={done ? undefined : s}
               className={`min-w-0 rounded-xl p-3 md:overflow-y-auto ${drag?.over === s ? "bg-teal-100 ring-2 ring-teal-600" : "bg-slate-200/60"}`}
             >
               <h3 className="flex items-center gap-2 font-semibold text-sm mb-3">
@@ -500,18 +508,20 @@ function Board({
               {cards.map(t => (
                 <button
                   key={targetKey(target(t))}
-                  {...controls(t)}
+                  {...(done ? { onClick: () => edit(t) } : controls(t))}
                   data-card={targetKey(target(t))}
                   style={{ opacity: drag?.item === t ? 0.45 : 1 }}
-                  className="select-none cursor-grab active:cursor-grabbing block w-full rounded-xl border border-slate-200 p-4 mb-3 bg-white shadow-sm text-left hover:border-teal-500"
+                  className={`select-none block w-full rounded-xl border border-slate-200 p-4 mb-3 bg-white shadow-sm text-left hover:border-teal-500 ${done ? "" : "cursor-grab active:cursor-grabbing"}`}
                 >
-                  <span
-                    data-grip
-                    title="Arrastar tarefa"
-                    className="float-right flex items-center justify-center size-11 -mt-2 -mr-2 touch-none rounded-lg bg-slate-50 text-slate-500"
-                  >
-                    <GripVertical className="pointer-events-none" size={20} />
-                  </span>
+                  {!done && (
+                    <span
+                      data-grip
+                      title="Arrastar tarefa"
+                      className="float-right flex items-center justify-center size-5 ml-2 touch-none rounded-lg bg-slate-50 text-slate-500"
+                    >
+                      <GripVertical className="pointer-events-none" size={20} />
+                    </span>
+                  )}
                   <span className="block truncate text-xs font-semibold text-teal-700">
                     {target(t).kind === "personal"
                       ? "Pessoal"

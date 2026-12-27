@@ -1,3 +1,5 @@
+import { Welcome } from "@/components/Welcome";
+import { useTheme } from "@/contexts/ThemeContext";
 import { useTaskWorkflow } from "@/components/TaskWorkflow";
 import { useEffect, useState, useRef } from "react";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -21,7 +23,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { MessageCircle, CheckCircle2, Clock, AlertCircle, Plus, BarChart3, Reply, X, Menu, Settings, Users, ArrowLeft, Trash2, Sparkles, Edit2, MoreVertical, ThumbsUp, ListTodo, FileText } from "lucide-react";
+import { Moon, Sun, MessageCircle, CheckCircle2, Clock, AlertCircle, Plus, BarChart3, Reply, X, Menu, Settings, Users, ArrowLeft, Trash2, Sparkles, Edit2, MoreVertical, ThumbsUp, ListTodo, FileText } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -90,6 +92,7 @@ interface Participant {
 export default function ChatApp() {
   const { user, loading, identities, needsIdentity, selectIdentity, selecting, logout, isAuthenticated } = useAuth();
   const [, setLocation] = useLocation();
+  const { theme, toggleTheme } = useTheme();
   const isPlatformAdmin = user?.role === "admin";
   const { notifyNewMessage, setLastMessageCount } = useMessageNotifications();
   usePushNotifications();
@@ -1251,7 +1254,7 @@ export default function ChatApp() {
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
+          className="icon-action text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
           title="Mais ações"
           aria-label="Mais ações da tarefa pessoal"
           onClick={(e) => e.stopPropagation()}
@@ -1614,7 +1617,7 @@ export default function ChatApp() {
         disabled={deleteMessageMutation.isPending}
         title="Apagar mensagem (admin)"
         aria-label="Apagar mensagem"
-        className={`p-1 rounded transition-opacity opacity-50 md:opacity-0 md:group-hover:opacity-70 hover:opacity-100 ${
+        className={`icon-action rounded transition-opacity opacity-50 md:opacity-0 md:group-hover:opacity-70 hover:opacity-100 ${
           isOwn
             ? "text-teal-100/70 hover:text-white hover:bg-white/10"
             : "text-slate-300 hover:text-red-500 hover:bg-red-50"
@@ -1691,7 +1694,7 @@ export default function ChatApp() {
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
+          className="icon-action text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
           title="Opções da sala"
           aria-label="Opções da sala"
           onClick={(e) => e.stopPropagation()}
@@ -1738,7 +1741,7 @@ export default function ChatApp() {
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors opacity-100 md:opacity-0 md:group-hover:opacity-100"
+          className="icon-action text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors opacity-100 md:opacity-0 md:group-hover:opacity-100"
           title="Mais ações"
           aria-label="Mais ações da tarefa"
           onClick={(e) => e.stopPropagation()}
@@ -1853,7 +1856,7 @@ export default function ChatApp() {
     <button
       type="button"
       onClick={() => setShowProfileModal(true)}
-      className="flex items-center gap-2 rounded-full border border-slate-200 bg-white px-2.5 py-1.5 text-left hover:bg-slate-50 transition-colors max-w-[180px]"
+      className="flex items-center gap-2 rounded-full border border-slate-200 bg-white px-2.5 py-1.5 text-left hover:bg-slate-50 transition-colors max-w-[110px] sm:max-w-[180px]"
       title="Perfil e identidade"
     >
       <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-teal-100 text-xs font-semibold text-teal-800">
@@ -1861,7 +1864,7 @@ export default function ChatApp() {
       </span>
       <span className="min-w-0">
         <span className="block truncate text-xs font-medium text-slate-800">{currentIdentityLabel}</span>
-        <span className="block text-[10px] text-slate-400">Trocar / perfil</span>
+        <span className="block text-xs text-slate-500">Perfil</span>
       </span>
     </button>
   );
@@ -1870,29 +1873,9 @@ export default function ChatApp() {
   const renderMyTasksContent = () => {
     const filtered = getFilteredMyTasks(myTasks);
     const grouped = groupMyTasksByRoom(filtered);
-    const hasRoomTasks = myTasks.length > 0;
 
     if ((myTasksQuery.isLoading || personalTasksQuery.isLoading) && myTasks.length === 0 && personalTasks.length === 0) {
       return <p className="text-center text-slate-400 py-8">Carregando suas tarefas…</p>;
-    }
-    if (myTasks.length === 0 && personalTasks.length === 0) {
-      return (
-        <div className="space-y-4">
-          <Tabs defaultValue="pending" className="w-full">
-            <TabsList className="grid w-full grid-cols-2 mb-4">
-              <TabsTrigger value="pending">Pendentes</TabsTrigger>
-              <TabsTrigger value="completed">Concluídas</TabsTrigger>
-            </TabsList>
-            <TabsContent value="pending" className="space-y-4">
-              {renderPersonalTasksSection("pending")}
-              {!hasRoomTasks && <p className="text-center text-slate-400 py-6">Nenhuma tarefa atribuída a você nas salas</p>}
-            </TabsContent>
-            <TabsContent value="completed" className="space-y-4">
-              {renderPersonalTasksSection("completed")}
-            </TabsContent>
-          </Tabs>
-        </div>
-      );
     }
 
     return (
@@ -1907,7 +1890,7 @@ export default function ChatApp() {
           <TabsContent value="pending" className="space-y-4">
             {renderPersonalTasksSection("pending")}
             {grouped.filter(g => g.tasks.some(t => t.status !== "completed")).length === 0 ? (
-              <p className="text-center text-slate-400 py-8">Nenhuma tarefa pendente</p>
+              <p className="text-center text-sm text-slate-500 py-6">Nenhuma tarefa pendente atribuída a você nas salas.</p>
             ) : (
               grouped.map((group) => {
                 const pending = group.tasks.filter(t => t.status !== "completed");
@@ -1956,7 +1939,7 @@ export default function ChatApp() {
           <TabsContent value="completed" className="space-y-4">
             {renderPersonalTasksSection("completed")}
             {grouped.filter(g => g.tasks.some(t => t.status === "completed")).length === 0 ? (
-              <p className="text-center text-slate-400 py-8">Nenhuma tarefa concluída</p>
+              <p className="text-center text-sm text-slate-500 py-6">Nenhuma tarefa concluída atribuída a você nas salas.</p>
             ) : (
               grouped.map((group) => {
                 const completed = getCompletedTasksNewestFirst(group.tasks);
@@ -2374,6 +2357,23 @@ export default function ChatApp() {
     );
   }
 
+  const firstVisit = roomsQuery.isSuccess && roomsQuery.data.length === 0;
+  const pendingCount = filteredTasks.filter(task => task.status !== "completed").length;
+  const completedCount = filteredTasks.filter(task => task.status === "completed").length;
+  const welcome = (
+    <Welcome
+      createRoom={handleCreateRoom}
+      createTask={() => {
+        if (isMobile) setMobileView("myTasks");
+        else setShowMyTasks(true);
+        setShowNewPersonalTask(true);
+      }}
+    />
+  );
+  const themeAction = theme === "dark"
+    ? <><Sun /> Modo claro</>
+    : <><Moon /> Modo escuro</>;
+
   const workflowDialogs = workflow.dialogs(
     viewingMine ? [...personalTasks, ...getFilteredMyTasks(myTasks)] : filteredTasks,
     viewingMine ? "Minhas Tarefas" : roomsQuery.data?.find((r: any) => r.id === selectedRoom)?.name || "Tarefas"
@@ -2419,20 +2419,19 @@ export default function ChatApp() {
     return (
       <div className="h-[100dvh] flex flex-col bg-gradient-to-br from-slate-50 to-slate-100 pt-[env(safe-area-inset-top)]">
         {/* Header */}
-        <div className="bg-white border-b border-slate-200 p-4 flex items-center justify-between">
+        <div className="bg-white border-b border-slate-200 p-3 flex items-center justify-between gap-2">
           {mobileView === "chat" && (
             <>
               <div className="flex-1 min-w-0 pr-2">
                 <h1 className="text-base font-semibold text-slate-900 truncate">
                   {roomsQuery.data?.find((r: any) => r.id === selectedRoom)?.name || "Chat"}
                 </h1>
-                <p className="text-[11px] text-slate-500 truncate">{currentIdentityLabel}</p>
               </div>
               <div className="flex items-center gap-1 shrink-0">
                 {identityChip}
                 <button
                   onClick={() => setShowParticipantsModal(true)}
-                  className="p-2.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors"
+                  className="icon-action text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors"
                   title="Participantes"
                 >
                   <Users className="w-5 h-5" />
@@ -2446,18 +2445,20 @@ export default function ChatApp() {
                 <img src={(typeof window !== "undefined" && window.location.hostname === "localhost") ? "https://chataskweb.onrender.com/favicon.ico" : "/favicon.ico"} alt="ChaTask" className="w-8 h-8 rounded-lg shrink-0" />
                 <div className="min-w-0">
                   <h1 className="text-base font-semibold text-slate-900 tracking-tight truncate">ChaTask</h1>
-                  <p className="text-[11px] text-slate-500 truncate">Salas</p>
+                  <p className="text-xs text-slate-500 truncate">Salas</p>
                 </div>
               </div>
               <div className="flex items-center gap-1 shrink-0">
                 {identityChip}
-                <button
-                  onClick={() => setMobileView("chat")}
-                  className="p-2.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors"
-                  title="Voltar ao chat"
-                >
-                  <ArrowLeft className="w-5 h-5" />
-                </button>
+                {selectedRoom && (
+                  <button
+                    onClick={() => setMobileView("chat")}
+                    className="icon-action text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors"
+                    title="Voltar ao chat"
+                  >
+                    <ArrowLeft className="w-5 h-5" />
+                  </button>
+                )}
               </div>
             </>
           )}
@@ -2465,7 +2466,7 @@ export default function ChatApp() {
             <>
               <div className="flex-1 min-w-0">
                 <h1 className="text-base font-semibold text-slate-900">Tarefas</h1>
-                <p className="text-[11px] text-slate-500 truncate">{currentIdentityLabel}</p>
+                <p className="text-xs text-slate-500 truncate">{selectedRoomData?.name}</p>
               </div>
               {workflow.button}
               {identityChip}
@@ -2474,8 +2475,7 @@ export default function ChatApp() {
           {mobileView === "myTasks" && (
             <>
               <div className="flex-1 min-w-0">
-                <h1 className="text-base font-semibold text-slate-900">Minhas Tarefas</h1>
-                <p className="text-[11px] text-slate-500 truncate">{currentIdentityLabel}</p>
+                <h1 className="text-sm font-semibold text-slate-900 sm:text-base">Minhas Tarefas</h1>
               </div>
               {workflow.button}
               {identityChip}
@@ -2486,6 +2486,7 @@ export default function ChatApp() {
         {/* Mobile Rooms View */}
         {mobileView === "rooms" && (
           <div className="flex-1 overflow-y-auto p-4 space-y-2">
+            {firstVisit && welcome}
             {roomsQuery.data?.map((room: any) => (
               <div key={room.id} className="flex items-center gap-1">
                 <button
@@ -2511,18 +2512,21 @@ export default function ChatApp() {
                 {roomMenu(room.id)}
               </div>
             ))}
-            <Button
-              onClick={handleCreateRoom}
-              variant="outline"
-              className="w-full mt-4 border-slate-200 text-slate-700 hover:bg-slate-100"
-            >
-              <Plus className="w-4 h-4 mr-2" />
-              Nova Sala
-            </Button>
+            {!firstVisit && (
+              <Button
+                onClick={handleCreateRoom}
+                variant="outline"
+                className="w-full mt-4 border-slate-200 text-slate-700 hover:bg-slate-100"
+              >
+                <Plus className="w-4 h-4 mr-2" />
+                Nova Sala
+              </Button>
+            )}
             <div className="mt-4 rounded-xl border border-slate-200 bg-white p-2">
               <p className="px-2 pb-1 pt-1 text-[11px] font-medium uppercase tracking-wide text-slate-400">
                 Mais
               </p>
+              <Button variant="ghost" className="w-full justify-start text-slate-700" onClick={toggleTheme}>{themeAction}</Button>
               <Button
                 onClick={() => {
                   if (selectedRoom) {
@@ -2792,12 +2796,12 @@ export default function ChatApp() {
                               >
                                 {formatMessageTimestamp(msg.createdAt)}
                               </p>
-                              <div className="flex items-center gap-0.5 shrink-0">
+                              <div className="flex items-center gap-2 shrink-0">
                                 <button
                                   type="button"
                                   onClick={() => handleToggleThumbsUp(msg.id)}
                                   disabled={toggleThumbsUpMutation.isPending}
-                                  className={`p-1 rounded transition-opacity ${
+                                  className={`icon-action rounded transition-opacity ${
                                     getThumbsSummary(msg.id).reactedByMe
                                       ? msg.senderId === user?.id
                                         ? "text-white"
@@ -2820,7 +2824,7 @@ export default function ChatApp() {
                                     setReplyingToId(msg.id);
                                     setReplyingToContent(msg.content);
                                   }}
-                                  className={`p-1 rounded transition-opacity opacity-70 md:opacity-0 md:group-hover:opacity-100 ${
+                                  className={`icon-action rounded transition-opacity opacity-70 md:opacity-0 md:group-hover:opacity-100 ${
                                     msg.senderId === user?.id
                                       ? "text-teal-100/80 hover:text-white"
                                       : "text-slate-400 hover:text-slate-600"
@@ -2875,7 +2879,7 @@ export default function ChatApp() {
                 {replyingToId && (
                   <div className="mb-2 p-2.5 bg-slate-50 rounded-lg border border-slate-200 flex items-start justify-between">
                     <div className="flex-1 min-w-0">
-                      <p className="text-[11px] text-slate-500 mb-0.5">Respondendo a:</p>
+                      <p className="text-xs text-slate-500 mb-0.5">Respondendo a:</p>
                       <p className="text-sm text-slate-700 truncate">{replyingToContent}</p>
                     </div>
                     <button
@@ -2883,7 +2887,8 @@ export default function ChatApp() {
                         setReplyingToId(null);
                         setReplyingToContent("");
                       }}
-                      className="ml-2 p-1 text-slate-400 hover:text-slate-600"
+                      aria-label="Cancelar resposta"
+                      className="ml-2 icon-action text-slate-400 hover:text-slate-600"
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -2983,7 +2988,7 @@ export default function ChatApp() {
 
         {/* Create Room Dialog - Mobile */}
         {showCreateRoomDialog && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-end z-50">
+          <div className="fixed inset-0 bg-black/45 flex items-end z-50">
             <Card className="w-full rounded-t-2xl p-6">
               <h3 className="text-lg font-bold text-slate-900 mb-4">Criar Nova Sala</h3>
               <div className="space-y-4">
@@ -2997,7 +3002,7 @@ export default function ChatApp() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-2">Senha</label>
+                  <label className="block text-sm font-medium text-slate-700 mb-2">Senha de administração</label>
                   <Input
                     type="password"
                     value={createRoomPassword}
@@ -3028,7 +3033,7 @@ export default function ChatApp() {
 
         {/* Delete Room Dialog - Mobile */}
         {showDeleteRoomDialog && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-end z-50">
+          <div className="fixed inset-0 bg-black/45 flex items-end z-50">
             <Card className="w-full rounded-t-2xl p-6">
               <h3 className="text-lg font-bold text-slate-900 mb-4">Excluir Sala</h3>
               <p className="text-sm text-slate-600 mb-4">Você tem certeza que deseja excluir esta sala? Esta ação não pode ser desfeita.</p>
@@ -3065,16 +3070,16 @@ export default function ChatApp() {
 
         {/* Participants Modal — mobile (same manage/invite actions as desktop) */}
         {showParticipantsModal && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-end z-50">
+          <div className="fixed inset-0 bg-black/45 flex items-end z-50">
             <Card className="w-full rounded-t-2xl p-6 max-h-[85vh] overflow-y-auto pb-[max(1.5rem,env(safe-area-inset-bottom))]">
               <div className="flex items-center justify-between mb-4">
                 <div>
                   <h3 className="text-base font-semibold text-slate-900">Participantes ({participants.length})</h3>
-                  <p className="text-[11px] text-slate-500 mt-0.5">Acesso só de quem está nesta lista</p>
+                  <p className="text-xs text-slate-500 mt-0.5">Acesso só de quem está nesta lista</p>
                 </div>
                 <button
                   onClick={() => setShowParticipantsModal(false)}
-                  className="text-slate-400 hover:text-slate-600 p-1"
+                  className="icon-action text-slate-400 hover:text-slate-600"
                   aria-label="Fechar"
                 >
                   <X className="w-5 h-5" />
@@ -3113,7 +3118,7 @@ export default function ChatApp() {
                     </Button>
                   </div>
                   {(candidateMembersQuery.data || []).length === 0 && !candidateMembersQuery.isLoading && (
-                    <p className="text-[11px] text-slate-500">Nenhum usuário disponível fora da sala.</p>
+                    <p className="text-xs text-slate-500">Nenhum usuário disponível fora da sala.</p>
                   )}
 
                   <div className="pt-2 border-t border-slate-200 space-y-2">
@@ -3136,7 +3141,7 @@ export default function ChatApp() {
                         Gerar link
                       </Button>
                     </div>
-                    <p className="text-[11px] text-slate-500 leading-snug">
+                    <p className="text-xs text-slate-500 leading-snug">
                       Quem abrir o link entra só nesta sala. Expira em 14 dias. Pode revogar a qualquer momento.
                     </p>
                     <div className="space-y-1.5 max-h-36 overflow-y-auto">
@@ -3172,7 +3177,7 @@ export default function ChatApp() {
                           {!inv.expired && (
                             <button
                               type="button"
-                              className="text-[11px] text-slate-500 hover:text-red-600 shrink-0 px-1 py-1"
+                              className="text-xs text-slate-500 hover:text-red-600 shrink-0 px-1 py-1"
                               disabled={revokeInviteMutation.isPending}
                               onClick={() => {
                                 if (!selectedRoom) return;
@@ -3242,7 +3247,7 @@ export default function ChatApp() {
 
         {/* Profile Modal */}
         {showProfileModal && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-end z-50">
+          <div className="fixed inset-0 bg-black/45 flex items-end z-50">
             <Card className="w-full rounded-t-2xl p-6">
               <h3 className="text-lg font-bold text-slate-900 mb-4">Editar Perfil</h3>
               <div className="space-y-4">
@@ -3328,13 +3333,13 @@ export default function ChatApp() {
             <img src={(typeof window !== "undefined" && window.location.hostname === "localhost") ? "https://chataskweb.onrender.com/favicon.ico" : "/favicon.ico"} alt="ChaTask" className="w-9 h-9 rounded-lg" />
             <div className="min-w-0 flex-1">
               <h1 className="text-lg font-semibold text-slate-900 tracking-tight truncate">ChaTask</h1>
-              <p className="text-[11px] text-slate-500">Sua conversa produtiva!</p>
+              <p className="text-xs text-slate-500">Sua conversa produtiva!</p>
             </div>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
-                  className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg"
+                  className="icon-action text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg"
                   title="Mais"
                   aria-label="Mais opções"
                 >
@@ -3342,6 +3347,7 @@ export default function ChatApp() {
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuItem onClick={toggleTheme}>{themeAction}</DropdownMenuItem>
                 <DropdownMenuItem onClick={() => (window.location.href = "/report")}>
                   <BarChart3 className="w-4 h-4" />
                   Relatório
@@ -3396,7 +3402,7 @@ export default function ChatApp() {
         <ScrollArea className="flex-1 p-4">
           <div className="space-y-1.5">
             {filteredRooms.length === 0 ? (
-              <p className="px-2 py-6 text-center text-xs text-slate-500" role="status">Nenhuma sala encontrada</p>
+              <p className="px-2 py-6 text-center text-xs text-slate-500" role="status">{firstVisit ? "Suas salas aparecerão aqui" : "Nenhuma sala encontrada"}</p>
             ) : filteredRooms.map((room: any) => (
               <div key={room.id} className="group flex items-center gap-0.5">
                 <button
@@ -3455,14 +3461,13 @@ export default function ChatApp() {
                 <h2 className="text-base font-semibold text-slate-900 truncate">
                   {roomsQuery.data?.find((r: any) => r.id === selectedRoom)?.name}
                 </h2>
-                <p className="text-[11px] text-slate-500 truncate">Como {currentIdentityLabel}</p>
               </div>
               <button
                 onClick={() => setShowParticipantsModal(true)}
                 className="flex items-center gap-2 px-3 py-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors shrink-0"
               >
                 <Users className="w-4 h-4" />
-                <span className="text-sm font-medium text-slate-700">{participants.length} participantes</span>
+                <span className="text-sm font-medium text-slate-700">{participants.length} {participants.length === 1 ? "participante" : "participantes"}</span>
               </button>
             </div>
 
@@ -3556,12 +3561,12 @@ export default function ChatApp() {
                               >
                                 {formatMessageTimestamp(msg.createdAt)}
                               </p>
-                              <div className="flex items-center gap-0.5 shrink-0">
+                              <div className="flex items-center gap-2 shrink-0">
                                 <button
                                   type="button"
                                   onClick={() => handleToggleThumbsUp(msg.id)}
                                   disabled={toggleThumbsUpMutation.isPending}
-                                  className={`p-1 rounded transition-opacity ${
+                                  className={`icon-action rounded transition-opacity ${
                                     getThumbsSummary(msg.id).reactedByMe
                                       ? msg.senderId === user?.id
                                         ? "text-white"
@@ -3584,7 +3589,7 @@ export default function ChatApp() {
                                     setReplyingToId(msg.id);
                                     setReplyingToContent(msg.content);
                                   }}
-                                  className={`p-1 rounded transition-opacity opacity-70 md:opacity-0 md:group-hover:opacity-100 ${
+                                  className={`icon-action rounded transition-opacity opacity-70 md:opacity-0 md:group-hover:opacity-100 ${
                                     msg.senderId === user?.id
                                       ? "text-teal-100/80 hover:text-white"
                                       : "text-slate-400 hover:text-slate-600"
@@ -3647,7 +3652,8 @@ export default function ChatApp() {
                         setReplyingToId(null);
                         setReplyingToContent("");
                       }}
-                      className="ml-2 text-slate-400 hover:text-slate-600"
+                      aria-label="Cancelar resposta"
+                      className="ml-2 icon-action text-slate-400 hover:text-slate-600"
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -3678,18 +3684,20 @@ export default function ChatApp() {
             </div>
           </>
         ) : (
-          <div className="flex-1 flex items-center justify-center p-8">
-            <div className="max-w-md text-center">
-              <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-teal-50 text-teal-700"><MessageCircle className="h-7 w-7" /></div>
-              <h2 className="text-lg font-semibold text-slate-900">Comece uma conversa produtiva</h2>
-              <p className="mt-2 text-sm leading-6 text-slate-600">Selecione uma sala para conversar com a equipe e transformar mensagens em tarefas acompanháveis.</p>
-              <p className="mt-3 text-xs text-slate-500">Suas tarefas pessoais permanecem privadas e separadas das salas.</p>
-            </div>
+          <div className="flex-1 overflow-y-auto p-5 flex flex-col">
+            {firstVisit ? (
+              <div className="my-auto">{welcome}</div>
+            ) : (
+              <div className="m-auto max-w-md text-center">
+                <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-teal-50 text-teal-700"><MessageCircle className="h-7 w-7" /></div>
+                <h2 className="text-lg font-semibold text-slate-900">Comece uma conversa produtiva</h2>
+                <p className="mt-2 text-sm leading-6 text-slate-600">Selecione uma sala para conversar com a equipe e transformar mensagens em tarefas acompanháveis.</p>
+                <p className="mt-3 text-xs text-slate-500">Suas tarefas pessoais permanecem privadas e separadas das salas.</p>
+              </div>
+            )}
           </div>
         )}
       </div>
-
-
 
       {/* Tasks Panel - Desktop Only */}
       <div style={{ width: `${widths.tasks}%` }} className="bg-white flex flex-col max-h-screen transition-all duration-75 overflow-hidden">
@@ -3698,7 +3706,10 @@ export default function ChatApp() {
             <img src={(typeof window !== "undefined" && window.location.hostname === "localhost") ? "https://chataskweb.onrender.com/favicon.ico" : "/favicon.ico"} alt="Tarefas" className="w-8 h-8 rounded-lg" />
             <div className="min-w-0 flex-1">
               <h2 className="text-base font-semibold text-slate-900">Tarefas</h2>
-              <p className="text-xs text-slate-500 mt-0.5">{filteredTasks.filter((task) => task.status !== "completed").length} pendentes{filteredTasks.filter((task) => task.status === "completed").length > 0 && ` · ${filteredTasks.filter((task) => task.status === "completed").length} concluídas`}</p>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {pendingCount} {pendingCount === 1 ? "pendente" : "pendentes"}
+                {completedCount > 0 && ` · ${completedCount} ${completedCount === 1 ? "concluída" : "concluídas"}`}
+              </p>
             </div>
             {workflow.button}
           </div>
@@ -3834,12 +3845,12 @@ export default function ChatApp() {
 
       {/* Participants Modal */}
       {showParticipantsModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-black/45 flex items-center justify-center z-50">
           <Card className="p-6 w-96 max-w-full mx-4 max-h-[85vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-4">
               <div>
                 <h3 className="text-base font-semibold text-slate-900">Participantes ({participants.length})</h3>
-                <p className="text-[11px] text-slate-500 mt-0.5">Acesso só de quem está nesta lista</p>
+                <p className="text-xs text-slate-500 mt-0.5">Acesso só de quem está nesta lista</p>
               </div>
               <button
                 onClick={() => setShowParticipantsModal(false)}
@@ -3881,7 +3892,7 @@ export default function ChatApp() {
                   </Button>
                 </div>
                 {(candidateMembersQuery.data || []).length === 0 && !candidateMembersQuery.isLoading && (
-                  <p className="text-[11px] text-slate-500">Nenhum usuário disponível fora da sala.</p>
+                  <p className="text-xs text-slate-500">Nenhum usuário disponível fora da sala.</p>
                 )}
 
                 <div className="pt-2 border-t border-slate-200 space-y-2">
@@ -3904,7 +3915,7 @@ export default function ChatApp() {
                       Gerar link
                     </Button>
                   </div>
-                  <p className="text-[11px] text-slate-500 leading-snug">
+                  <p className="text-xs text-slate-500 leading-snug">
                     Quem abrir o link entra só nesta sala. Expira em 14 dias. Pode revogar a qualquer momento.
                   </p>
                   <div className="space-y-1.5 max-h-28 overflow-y-auto">
@@ -3924,7 +3935,7 @@ export default function ChatApp() {
                         </div>
                         <button
                           type="button"
-                          className="text-[11px] text-slate-500 hover:text-teal-700 shrink-0"
+                          className="text-xs text-slate-500 hover:text-teal-700 shrink-0"
                           onClick={async () => {
                             const url = inv.url || `${window.location.origin}${inv.path}`;
                             try {
@@ -3940,7 +3951,7 @@ export default function ChatApp() {
                         {!inv.expired && (
                           <button
                             type="button"
-                            className="text-[11px] text-slate-500 hover:text-red-600 shrink-0"
+                            className="text-xs text-slate-500 hover:text-red-600 shrink-0"
                             disabled={revokeInviteMutation.isPending}
                             onClick={() => {
                               if (!selectedRoom) return;
@@ -4010,7 +4021,7 @@ export default function ChatApp() {
 
       {/* Profile Modal */}
       {showProfileModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-black/45 flex items-center justify-center z-50">
           <Card className="p-6 w-96 max-w-full mx-4">
             <h3 className="text-lg font-bold text-slate-900 mb-4">Editar Perfil</h3>
             <div className="space-y-4">
@@ -4079,7 +4090,7 @@ export default function ChatApp() {
 
       {/* Minhas Tarefas Overlay — Desktop (Option B: modal fullscreen) */}
       {showMyTasks && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-black/45 flex items-center justify-center z-50">
           <Card className="w-full max-w-2xl mx-4 max-h-[90vh] flex flex-col overflow-hidden">
             {/* Header do overlay */}
             <div className="flex items-center justify-between p-5 border-b border-slate-200 shrink-0">
@@ -4088,14 +4099,14 @@ export default function ChatApp() {
                   <ListTodo className="w-5 h-5 text-teal-600" />
                 </div>
                 <div>
-                  <h3 className="text-base font-semibold text-slate-900">Minhas Tarefas</h3>
-                  <p className="text-[11px] text-slate-500">Todas as salas — {currentIdentityLabel}</p>
+                  <h3 className="text-sm font-semibold text-slate-900 sm:text-base">Minhas Tarefas</h3>
+                  <p className="text-xs text-slate-500">Todas as salas — {currentIdentityLabel}</p>
                 </div>
               </div>
               {workflow.button}
               <button
                 onClick={() => setShowMyTasks(false)}
-                className="text-slate-400 hover:text-slate-600 p-1"
+                className="icon-action text-slate-400 hover:text-slate-600"
                 aria-label="Fechar"
               >
                 <X className="w-5 h-5" />
@@ -4130,7 +4141,7 @@ export default function ChatApp() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Criar Nova Sala</DialogTitle>
-            <DialogDescription>Digite o nome da sala e a senha para criar uma nova sala.</DialogDescription>
+            <DialogDescription>Use a senha de criação de salas fornecida pela administração.</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div>
@@ -4143,7 +4154,7 @@ export default function ChatApp() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-2">Senha</label>
+              <label className="block text-sm font-medium text-slate-700 mb-2">Senha de administração</label>
               <Input
                 type="password"
                 value={createRoomPassword}

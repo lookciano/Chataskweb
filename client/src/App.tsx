@@ -85,7 +85,7 @@ function Router() {
 function App() {
   return (
     <ErrorBoundary>
-      <ThemeProvider defaultTheme="light">
+      <ThemeProvider switchable defaultTheme="light">
         <TooltipProvider>
           <Toaster />
           <Router />
