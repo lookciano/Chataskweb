@@ -29,6 +29,7 @@ import {
 } from "@shared/workflow";
 
 const columns = [...stages, "completed"] as const;
+type Column = (typeof columns)[number];
 const labels = {
   completed: "Concluídas",
   not_started: "Não iniciada",
@@ -41,7 +42,7 @@ const colors = {
   in_progress: "bg-blue-500",
   blocked: "bg-red-500",
 };
-function Dot({ stage }: { stage: (typeof columns)[number] }) {
+function Dot({ stage }: { stage: Column }) {
   return (
     <span
       aria-hidden
@@ -56,9 +57,16 @@ type Item = {
   taskNumber?: number;
   roomName?: string | null;
   assignedToName?: string | null;
+  createdAt: Date;
   dueDate?: Date | null;
   completedAt?: Date | null;
 };
+function formatDate(value?: Date | null) {
+  return value && Number.isFinite(value.getTime())
+    ? value.toLocaleDateString("pt-BR")
+    : "não registrada";
+}
+
 function target(task: Item): Target {
   return { kind: "taskNumber" in task ? "room" : "personal", taskId: task.id };
 }
@@ -165,12 +173,19 @@ function Editor({
             <History size={15} />
             Histórico de status
           </h3>
+          {!active && task.completedAt && (
+            <p className="text-xs text-emerald-700">
+              Concluída em {task.completedAt.toLocaleString("pt-BR")}
+            </p>
+          )}
           {history.isError
             ? "Não foi possível carregar o histórico."
             : history.isLoading
               ? "Carregando…"
               : !history.data?.length
-                ? "Nenhuma alteração registrada."
+                ? task.completedAt
+                  ? null
+                  : "Nenhuma alteração registrada."
                 : history.data.map(h => (
                     <div key={h.id} className="text-xs">
                       <div className="flex items-center gap-2">
@@ -393,6 +408,24 @@ function Board({
       void utils.workflow.overview.invalidate();
     },
   });
+  const completionOptions = {
+    onSuccess: async () => {
+      await Promise.all([
+        utils.tasks.list.invalidate(),
+        utils.tasks.myTasks.invalidate(),
+        utils.personalTasks.list.invalidate(),
+      ]);
+      toast.success("Tarefa concluída", { position: "top-center" });
+    },
+    onError: () => {
+      toast.error("Não foi possível concluir a tarefa. Tente novamente.");
+    },
+  };
+  const finishRoom = trpc.tasks.updateStatus.useMutation(completionOptions);
+  const finishPersonal =
+    trpc.personalTasks.updateStatus.useMutation(completionOptions);
+  const saving =
+    save.isPending || finishRoom.isPending || finishPersonal.isPending;
   const comments = new Map<
     string,
     NonNullable<typeof activity.data>["comments"]
@@ -417,13 +450,13 @@ function Board({
     item: Item;
     x: number;
     y: number;
-    over?: Stage;
+    over?: Column;
   }>();
   function destination(e: PointerEvent) {
     return document
       .elementFromPoint(e.clientX, e.clientY)
       ?.closest<HTMLElement>("[data-stage]")?.dataset.stage as
-      | Stage
+      | Column
       | undefined;
   }
   // Keep native scrolling until the finger has held the card still.
@@ -451,7 +484,7 @@ function Board({
         if (pointer.current?.touch) e.preventDefault();
       },
       onPointerDown(e: PointerEvent<HTMLButtonElement>) {
-        if (!e.isPrimary || e.button !== 0 || save.isPending) return;
+        if (!e.isPrimary || e.button !== 0 || saving) return;
         skipClick.current = false;
         const start = {
           id: e.pointerId,
@@ -489,8 +522,16 @@ function Board({
         if (!start || start.id !== e.pointerId) return;
         const stage = destination(e);
         cancel();
-        if (start.moving && stage && stage !== stageOf(t) && !save.isPending)
-          save.mutate({ ...target(t), stage });
+        if (!start.moving || !stage || saving || stage === stageOf(t)) return;
+        if (stage === "completed") {
+          if (target(t).kind === "personal") {
+            finishPersonal.mutate({ id: t.id, status: "completed" });
+          } else {
+            finishRoom.mutate({ taskId: t.id, status: "completed" });
+          }
+          return;
+        }
+        save.mutate({ ...target(t), stage });
       },
       onLostPointerCapture: cancel,
       onPointerCancel: cancel,
@@ -499,7 +540,7 @@ function Board({
           skipClick.current = false;
           return;
         }
-        if (!save.isPending) edit(t);
+        if (!saving) edit(t);
       },
     };
   }
@@ -511,13 +552,13 @@ function Board({
         </p>
       )}
       <div className="px-4 py-2 text-xs text-slate-600 bg-white" role="status">
-        {save.isPending ? (
+        {saving ? (
           "Salvando alteração…"
         ) : (
           <>
             <span className="hidden md:inline">
-              Arraste pelo cartão inteiro entre as três primeiras colunas. Para
-              concluir ou reabrir, use a lista.
+              Arraste uma tarefa aberta para qualquer coluna. Para reabrir uma
+              tarefa, use a lista.
             </span>
             <span className="md:hidden">
               Toque para abrir. Pressione e arraste uma tarefa aberta para mudar
@@ -528,12 +569,12 @@ function Board({
       </div>
       {drag && (
         <>
-          <div className="fixed z-20 bottom-0 inset-x-0 grid grid-cols-3 gap-1 p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] bg-white shadow-lg border-t md:hidden">
-            {stages.map(s => (
+          <div className="fixed z-20 bottom-0 inset-x-0 grid grid-cols-4 gap-1 p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] bg-white shadow-lg border-t md:hidden">
+            {columns.map(s => (
               <div
                 key={s}
                 data-stage={s}
-                className={`p-2 rounded-lg min-h-20 flex flex-col items-center justify-center gap-1 text-center text-xs font-medium ${drag.over === s ? "bg-teal-100 ring-2 ring-teal-600" : "bg-slate-100"}`}
+                className={`min-w-0 break-words px-1 py-2 rounded-lg min-h-20 flex flex-col items-center justify-center gap-1 text-center text-xs font-medium ${drag.over === s ? "bg-teal-100 ring-2 ring-teal-600" : "bg-slate-100"}`}
               >
                 <Dot stage={s} />
                 {labels[s]}
@@ -566,10 +607,17 @@ function Board({
               ? completedInWindow(t, period)
               : t.status === "pending" && stageOf(t) === s
           );
+          if (done) {
+            cards.sort(
+              (a, b) =>
+                (b.completedAt?.getTime() ?? 0) -
+                (a.completedAt?.getTime() ?? 0)
+            );
+          }
           return (
             <section
               key={s}
-              data-stage={done ? undefined : s}
+              data-stage={s}
               className={`min-w-0 rounded-xl p-3 md:overflow-y-auto ${drag?.over === s ? "bg-teal-100 ring-2 ring-teal-600" : "bg-slate-200/60"}`}
             >
               <h3 className="flex items-center gap-2 font-semibold text-sm mb-3">
@@ -620,12 +668,20 @@ function Board({
                     {t.dueDate && (
                       <>
                         <CalendarDays className="size-3" />
-                        {t.dueDate.toLocaleDateString("pt-BR")}
+                        Prazo: {formatDate(t.dueDate)}
                       </>
                     )}
                     <MessageCircle className="size-4 ml-auto" />
                   </span>
-                  {latest.has(targetKey(target(t))) && (
+                  <span className="mt-2 block text-xs text-slate-600 tabular-nums">
+                    Criação: {formatDate(t.createdAt)}
+                  </span>
+                  {done && (
+                    <span className="mt-1 block text-xs font-medium text-emerald-700 tabular-nums">
+                      Conclusão: {formatDate(t.completedAt)}
+                    </span>
+                  )}
+                  {!done && latest.has(targetKey(target(t))) && (
                     <span className="flex items-center gap-1 mt-2 text-xs text-slate-500">
                       <History size={13} />
                       Status alterado em{" "}

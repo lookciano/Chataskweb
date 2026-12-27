@@ -4,7 +4,7 @@ Escolha **Meu Kanban** na lista de salas para ver suas tarefas pessoais e as atr
 
 A coluna **Concluídas** começa em **Últimos 30 dias** e considera a data de conclusão. **Todas as concluídas** inclui também tarefas antigas sem data de conclusão registrada. O período não altera as três colunas de tarefas abertas.
 
-No computador, arraste a partir de qualquer ponto do cartão entre as três colunas de tarefas abertas. No celular, mantenha o dedo sobre o cartão por um instante e arraste até a coluna ou até a opção na parte inferior. Deslize sem pausar para rolar a página. Um toque, clique ou Enter abre o editor de status e comentários. Os comentários da sala são compartilhados com os membros. Os pessoais ficam disponíveis apenas para o proprietário.
+No computador, arraste a partir de qualquer ponto do cartão de uma coluna aberta para qualquer outra coluna, inclusive **Concluídas**. No celular, mantenha o dedo sobre o cartão por um instante e arraste até a coluna ou até a opção na parte inferior. Deslize sem pausar para rolar a página. Um toque, clique ou Enter abre o editor de status e comentários. Os comentários da sala são compartilhados com os membros. Os pessoais ficam disponíveis apenas para o proprietário.
 
 O cartão mostra os comentários, com autor e horário, e a data da última mudança registrada. Abra-o para consultar **Histórico de status**. Cada mudança entre as três colunas registra origem, destino, autor e horário do servidor, exibido na hora local do navegador. Comentar ou soltar na mesma coluna não cria uma transição. O histórico começa com a implantação do recurso, sem inferir datas para alterações anteriores.
 
@@ -13,9 +13,9 @@ O cartão mostra os comentários, com autor e horário, e a data da última muda
 | Não iniciada | Cinza |
 | Em andamento | Azul |
 | Com pendência | Vermelho |
-| Concluídas (consulta) | Verde |
+| Concluídas | Verde |
 
-A conclusão e a reabertura continuam na lista. A coluna Concluídas não aceita arrastar e soltar. Abra um cartão concluído para consultar os comentários e o histórico. Ao reabrir, a tarefa recupera o último status de andamento. Sem registro de andamento, vale “Não iniciada”. O cliente Capacitor não exibe o quadro.
+Arrastar para **Concluídas** registra a conclusão da mesma forma que a lista. Os cartões mostram a data de criação e, quando concluídos, a data de conclusão. As conclusões mais recentes aparecem primeiro. Para reabrir uma tarefa, use a lista. Abra um cartão concluído para consultar os comentários e o histórico. Ao reabrir, a tarefa recupera o último status de andamento. Sem registro de andamento, vale “Não iniciada”. O cliente Capacitor não exibe o quadro.
 
 ## Implantação e verificação
 
