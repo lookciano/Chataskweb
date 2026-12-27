@@ -1,3 +1,4 @@
+import { useTaskWorkflow } from "@/components/TaskWorkflow";
 import { useEffect, useState, useRef } from "react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { useMessageNotifications } from "@/hooks/useMessageNotifications";
@@ -161,6 +162,8 @@ export default function ChatApp() {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const { widths, isResizing, handleMouseDown } = useResizableColumns();
   const utils = trpc.useUtils();
+  const viewingMine = isMobile ? mobileView === "myTasks" : showMyTasks;
+  const workflow = useTaskWorkflow(user?.id, selectedRoom, viewingMine);
 
   // Queries
   const roomsQuery = trpc.chat.rooms.useQuery(undefined, {
@@ -1393,7 +1396,7 @@ export default function ChatApp() {
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex-1 min-w-0">
                     <p className={`text-sm font-medium text-slate-900 break-words whitespace-pre-wrap ${task.status === "completed" ? "line-through" : ""}`}>
-                      {task.description}
+                      {workflow.indicator(task)}{task.description}
                     </p>
                     <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] leading-4 text-slate-500">
                       {badge && (
@@ -1841,7 +1844,7 @@ export default function ChatApp() {
           opts?.strikethrough ? "line-through" : ""
         }`}
       >
-        <span className="font-bold text-teal-600">Tarefa {task.taskNumber}:</span> {task.description}
+        {workflow.indicator(task)}<span className="font-bold text-teal-600">Tarefa {task.taskNumber}:</span> {task.description}
       </p>
     );
   };
@@ -1970,7 +1973,7 @@ export default function ChatApp() {
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex-1 min-w-0">
                             <p className="text-sm font-medium text-slate-900 line-through">
-                              <span className="font-bold text-green-600">Tarefa {task.taskNumber}:</span> {task.description}
+                              {workflow.indicator(task)}<span className="font-bold text-green-600">Tarefa {task.taskNumber}:</span> {task.description}
                             </p>
                             {task.assignedToName && (
                               <span className="text-xs text-slate-500">👤 {task.assignedToName}</span>
@@ -2371,6 +2374,11 @@ export default function ChatApp() {
     );
   }
 
+  const workflowDialogs = workflow.dialogs(
+    viewingMine ? [...personalTasks, ...getFilteredMyTasks(myTasks)] : filteredTasks,
+    viewingMine ? "Minhas Tarefas" : roomsQuery.data?.find((r: any) => r.id === selectedRoom)?.name || "Tarefas"
+  );
+
   const weeklySummaryDialog = (
     <Dialog open={showSummaryModal} onOpenChange={setShowSummaryModal}>
       <DialogContent className="w-[calc(100%-1rem)] max-w-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto p-4 sm:p-6" onOpenAutoFocus={(event) => event.preventDefault()}>
@@ -2459,6 +2467,7 @@ export default function ChatApp() {
                 <h1 className="text-base font-semibold text-slate-900">Tarefas</h1>
                 <p className="text-[11px] text-slate-500 truncate">{currentIdentityLabel}</p>
               </div>
+              {workflow.button}
               {identityChip}
             </>
           )}
@@ -2468,6 +2477,7 @@ export default function ChatApp() {
                 <h1 className="text-base font-semibold text-slate-900">Minhas Tarefas</h1>
                 <p className="text-[11px] text-slate-500 truncate">{currentIdentityLabel}</p>
               </div>
+              {workflow.button}
               {identityChip}
             </>
           )}
@@ -2646,7 +2656,7 @@ export default function ChatApp() {
                               <div className="flex items-start justify-between gap-2">
                                 <div className="flex-1 min-w-0">
                                   <div className="flex items-center gap-2 mb-0.5">
-                                    <p className="text-sm font-medium text-slate-900 line-through"><span className="font-bold text-green-600">Tarefa {task.taskNumber}:</span> {task.description}</p>
+                                    <p className="text-sm font-medium text-slate-900 line-through">{workflow.indicator(task)}<span className="font-bold text-green-600">Tarefa {task.taskNumber}:</span> {task.description}</p>
                                   </div>
                                   {task.assignedToName && (
                                     <span className="text-xs text-slate-500">👤 {task.assignedToName}</span>
@@ -3298,6 +3308,7 @@ export default function ChatApp() {
             </Card>
           </div>
         )}
+        {workflowDialogs}
         {weeklySummaryDialog}
         {newPersonalTaskDialog}
         {editPersonalTaskDialog}
@@ -3689,6 +3700,7 @@ export default function ChatApp() {
               <h2 className="text-base font-semibold text-slate-900">Tarefas</h2>
               <p className="text-xs text-slate-500 mt-0.5">{filteredTasks.filter((task) => task.status !== "completed").length} pendentes{filteredTasks.filter((task) => task.status === "completed").length > 0 && ` · ${filteredTasks.filter((task) => task.status === "completed").length} concluídas`}</p>
             </div>
+            {workflow.button}
           </div>
         </div>
 
@@ -3794,7 +3806,7 @@ export default function ChatApp() {
                         </button>
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-medium text-slate-900 break-words line-through">
-                            <span className="font-bold text-teal-600">Tarefa {task.taskNumber}:</span> {task.description}
+                            {workflow.indicator(task)}<span className="font-bold text-teal-600">Tarefa {task.taskNumber}:</span> {task.description}
                           </p>
                           {task.assignedToName && (
                             <p className="text-xs text-slate-600 mt-1">
@@ -4080,6 +4092,7 @@ export default function ChatApp() {
                   <p className="text-[11px] text-slate-500">Todas as salas — {currentIdentityLabel}</p>
                 </div>
               </div>
+              {workflow.button}
               <button
                 onClick={() => setShowMyTasks(false)}
                 className="text-slate-400 hover:text-slate-600 p-1"
@@ -4196,6 +4209,7 @@ export default function ChatApp() {
         </DialogContent>
       </Dialog>
 
+      {workflowDialogs}
       {weeklySummaryDialog}
       {newPersonalTaskDialog}
       {editPersonalTaskDialog}

@@ -80,6 +80,21 @@ export async function ensureProductionSchema(connection: Connection): Promise<vo
       updatedAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       KEY idx_personalTasks_user (userId)
     )`,
+    `CREATE TABLE IF NOT EXISTS taskProgress (
+      kind ENUM('room','personal') NOT NULL,
+      taskId INT NOT NULL,
+      stage ENUM('not_started','in_progress','blocked') NOT NULL,
+      UNIQUE KEY progress_target (kind, taskId)
+    )`,
+    `CREATE TABLE IF NOT EXISTS taskComments (
+      id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      kind ENUM('room','personal') NOT NULL,
+      taskId INT NOT NULL,
+      authorId INT NOT NULL,
+      body TEXT NOT NULL,
+      createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      KEY comments_target (kind, taskId, id)
+    )`,
   ];
 
   for (const sql of statements) {

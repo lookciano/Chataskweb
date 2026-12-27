@@ -194,3 +194,19 @@ export const personalTasks = mysqlTable(
 
 export type PersonalTask = typeof personalTasks.$inferSelect;
 export type InsertPersonalTask = typeof personalTasks.$inferInsert;
+
+// Web workflow is independent of completion, including after a task is reopened.
+export const taskProgress = mysqlTable("taskProgress", {
+  kind: mysqlEnum("kind", ["room", "personal"]).notNull(),
+  taskId: int("taskId").notNull(),
+  stage: mysqlEnum("stage", ["not_started", "in_progress", "blocked"]).notNull(),
+}, t => [uniqueIndex("progress_target").on(t.kind, t.taskId)]);
+
+export const taskComments = mysqlTable("taskComments", {
+  id: int("id").autoincrement().primaryKey(),
+  kind: mysqlEnum("kind", ["room", "personal"]).notNull(),
+  taskId: int("taskId").notNull(),
+  authorId: int("authorId").notNull(),
+  body: text("body").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, t => [index("comments_target").on(t.kind, t.taskId, t.id)]);
