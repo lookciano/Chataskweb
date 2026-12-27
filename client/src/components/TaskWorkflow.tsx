@@ -230,14 +230,14 @@ export function useTaskWorkflow(
   roomId: number | null,
   mine: boolean
 ) {
-  const web = !Capacitor.isNativePlatform() && !!userId;
+  const workflowEnabled = !!userId && Capacitor.getPlatform() !== "android";
   const [path, navigate] = useLocation();
   const entry = useHistoryState<{ fromChat?: boolean; card?: string } | null>();
   const [editing, setEditing] = useState<Item>();
   const overview = trpc.workflow.overview.useQuery(
     { viewerId: userId, roomId: mine ? undefined : (roomId ?? undefined) },
     {
-      enabled: web && (mine || !!roomId),
+      enabled: workflowEnabled && (mine || !!roomId),
       refetchInterval: 30000,
     }
   );
@@ -247,7 +247,7 @@ export function useTaskWorkflow(
   const stageOf = (task: Item) =>
     progress.get(targetKey(target(task))) ?? "not_started";
   function indicator(task: Item) {
-    if (!web) return null;
+    if (!workflowEnabled) return null;
     const active = task.status === "pending";
     const title = active
       ? labels[stageOf(task)] + " · Alterar status ou comentar"
@@ -277,7 +277,7 @@ export function useTaskWorkflow(
     );
   }
   function link(room: number | null, full = false) {
-    if (!web) return null;
+    if (!workflowEnabled) return null;
     return (
       <button
         type="button"
@@ -293,7 +293,7 @@ export function useTaskWorkflow(
       </button>
     );
   }
-  const editor = web && editing && (
+  const editor = workflowEnabled && editing && (
     <Editor
       task={editing}
       stage={stageOf(editing)}
@@ -311,7 +311,7 @@ export function useTaskWorkflow(
     const card =
       entry?.card && items.find(t => targetKey(target(t)) === entry.card);
     return (
-      <main className="flex flex-col h-dvh bg-slate-50 pt-[env(safe-area-inset-top)]">
+      <main className="flex flex-col h-dvh bg-slate-50 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">
         <header className="flex items-center gap-3 px-4 py-3 bg-white border-b">
           <Button
             variant="outline"
@@ -330,7 +330,7 @@ export function useTaskWorkflow(
             </p>
           </div>
         </header>
-        {!web || failed || overview.isError ? (
+        {!workflowEnabled || failed || overview.isError ? (
           <p role="alert" className="p-5">
             Não foi possível abrir este quadro.
           </p>
@@ -352,7 +352,7 @@ export function useTaskWorkflow(
             }
           />
         )}
-        {web && !failed && card && (
+        {workflowEnabled && !failed && card && (
           <Editor
             task={card}
             stage={stageOf(card)}

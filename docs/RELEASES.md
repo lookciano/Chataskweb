@@ -59,7 +59,7 @@ No Xcode:
 
 1. Selecione o target `App`
 2. Confirme o identificador `com.lookciano.chattask`, a equipe `PGKDKS7ZG8` e a versão do app
-3. Antes de cada envio, aumente `CURRENT_PROJECT_VERSION` nas configurações Debug e Release de `ios/App/App.xcodeproj/project.pbxproj`. O último número versionado neste repositório é `22`
+3. Antes de cada envio, aumente `CURRENT_PROJECT_VERSION` nas configurações Debug e Release de `ios/App/App.xcodeproj/project.pbxproj`. O último número versionado neste repositório é `23`
 4. Faça `Product > Clean Build Folder` e rode no iPhone para teste
 5. Para enviar ao TestFlight, use `Product > Archive` e distribua pelo App Store Connect
 6. No App Store Connect, aguarde o processamento e associe a compilação ao grupo de testers desejado

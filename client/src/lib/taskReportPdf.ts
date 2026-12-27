@@ -1,3 +1,4 @@
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import pdfMake from "pdfmake/build/pdfmake";
 import fonts from "pdfmake/build/vfs_fonts";
 import type {
@@ -238,5 +239,16 @@ export async function downloadTaskReport(
     }),
     content,
   };
-  await pdfMake.createPdf(document).download(report.fileName);
+  const pdf = pdfMake.createPdf(document);
+  if (Capacitor.getPlatform() === "ios") {
+    const share = registerPlugin<{
+      present(options: { fileName: string; base64: string }): Promise<void>;
+    }>("TaskReportShare");
+    await share.present({
+      fileName: report.fileName,
+      base64: await pdf.getBase64(),
+    });
+    return;
+  }
+  await pdf.download(report.fileName);
 }

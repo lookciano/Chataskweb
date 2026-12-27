@@ -1,3 +1,4 @@
+import { Capacitor } from "@capacitor/core";
 import { useState, useMemo } from "react";
 import { buildTaskReport } from "@shared/taskReport";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
@@ -250,7 +251,7 @@ export default function ProductivityReport() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100">
       <ScrollArea className="h-screen">
-        <div className="p-4 md:p-8">
+        <div className="p-4 md:p-8" style={Capacitor.getPlatform() === "ios" ? {paddingTop:"calc(1rem + env(safe-area-inset-top))", paddingBottom:"calc(1rem + env(safe-area-inset-bottom))"} : undefined}>
           <div className="max-w-7xl mx-auto">
         {/* Header */}
         <div className="mb-8">
@@ -340,7 +341,7 @@ export default function ProductivityReport() {
               <DialogFooter>
                 <Button variant="outline" disabled={generating} onClick={() => setPdfOpen(false)}>Cancelar</Button>
                 <Button className="bg-teal-700 hover:bg-teal-800" disabled={generating || !validSelection} onClick={exportPdf}>
-                  <FileDown /> {generating ? "Gerando PDF…" : "Baixar PDF"}
+                  <FileDown /> {generating ? "Gerando PDF…" : Capacitor.getPlatform() === "ios" ? "Salvar ou compartilhar PDF" : "Baixar PDF"}
                 </Button>
               </DialogFooter>
             </DialogContent>

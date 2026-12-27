@@ -15,7 +15,7 @@ O cartão mostra os comentários, com autor e horário, e a data da última muda
 | Com pendência | Vermelho |
 | Concluídas | Verde |
 
-Arrastar para **Concluídas** registra a conclusão da mesma forma que a lista. Os cartões mostram a data de criação e, quando concluídos, a data de conclusão. As conclusões mais recentes aparecem primeiro. Para reabrir uma tarefa, use a lista. Abra um cartão concluído para consultar os comentários e o histórico. Ao reabrir, a tarefa recupera o último status de andamento. Sem registro de andamento, vale “Não iniciada”. O cliente Capacitor não exibe o quadro.
+Arrastar para **Concluídas** registra a conclusão da mesma forma que a lista. Os cartões mostram a data de criação e, quando concluídos, a data de conclusão. As conclusões mais recentes aparecem primeiro. Para reabrir uma tarefa, use a lista. Abra um cartão concluído para consultar os comentários e o histórico. Ao reabrir, a tarefa recupera o último status de andamento. Sem registro de andamento, vale “Não iniciada”. No iOS, o quadro fica disponível a partir da compilação 23. O Android nativo permanece sem o quadro.
 
 ## Implantação e verificação
 
