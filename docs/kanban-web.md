@@ -1,8 +1,10 @@
 # Kanban no navegador
 
-Abra **Tarefas** em uma sala ou **Minhas Tarefas** e escolha **Kanban**. O quadro segue os filtros das listas e mostra as tarefas abertas e uma quarta coluna de consulta para as concluídas. Selecione um cartão ou a bolinha da lista para alterar o status, comentar ou fazer ambos. Os comentários da sala são compartilhados com os membros. Os pessoais ficam disponíveis apenas para o proprietário.
+Escolha **Meu Kanban** na lista de salas para ver suas tarefas pessoais e as atribuídas a você. Use **Kanban** no cabeçalho de uma conversa para abrir o quadro daquela sala. O quadro tem uma página própria. Fechar o cartão, salvar ou voltar pelo navegador retorna ao quadro com o filtro preservado. Use **Voltar** no quadro para sair dele.
 
-No computador, arraste o cartão entre as três colunas de tarefas abertas. No celular, arraste pela alça no canto do cartão e solte sobre a coluna ou a opção na parte inferior. O restante do cartão continua disponível para rolar a tela. Também é possível abrir o cartão pelo teclado e escolher o status no editor.
+A coluna **Concluídas** começa em **Últimos 30 dias** e considera a data de conclusão. **Todas as concluídas** inclui também tarefas antigas sem data de conclusão registrada. O período não altera as três colunas de tarefas abertas.
+
+No computador, arraste a partir de qualquer ponto do cartão entre as três colunas de tarefas abertas. No celular, mantenha o dedo sobre o cartão por um instante e arraste até a coluna ou até a opção na parte inferior. Deslize sem pausar para rolar a página. Um toque, clique ou Enter abre o editor de status e comentários. Os comentários da sala são compartilhados com os membros. Os pessoais ficam disponíveis apenas para o proprietário.
 
 O cartão mostra os comentários, com autor e horário, e a data da última mudança registrada. Abra-o para consultar **Histórico de status**. Cada mudança entre as três colunas registra origem, destino, autor e horário do servidor, exibido na hora local do navegador. Comentar ou soltar na mesma coluna não cria uma transição. O histórico começa com a implantação do recurso, sem inferir datas para alterações anteriores.
 

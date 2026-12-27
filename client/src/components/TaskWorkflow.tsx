@@ -1,7 +1,10 @@
-import { useState, useRef, type PointerEvent } from "react";
+import { useState, useRef, useEffect, type PointerEvent } from "react";
+import { useLocation } from "wouter";
+import { useHistoryState } from "wouter/use-browser-location";
+import { getReportPeriodRange } from "@shared/reportPeriod";
 import { Capacitor } from "@capacitor/core";
 import {
-  GripVertical,
+  ArrowLeft,
   History,
   Columns3,
   MessageCircle,
@@ -17,7 +20,13 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { stages, targetKey, type Target, type Stage } from "@shared/workflow";
+import {
+  completedInWindow,
+  stages,
+  targetKey,
+  type Target,
+  type Stage,
+} from "@shared/workflow";
 
 const columns = [...stages, "completed"] as const;
 const labels = {
@@ -48,6 +57,7 @@ type Item = {
   roomName?: string | null;
   assignedToName?: string | null;
   dueDate?: Date | null;
+  completedAt?: Date | null;
 };
 function target(task: Item): Target {
   return { kind: "taskNumber" in task ? "room" : "personal", taskId: task.id };
@@ -206,7 +216,8 @@ export function useTaskWorkflow(
   mine: boolean
 ) {
   const web = !Capacitor.isNativePlatform() && !!userId;
-  const [board, setBoard] = useState(false);
+  const [path, navigate] = useLocation();
+  const entry = useHistoryState<{ fromChat?: boolean; card?: string } | null>();
   const [editing, setEditing] = useState<Item>();
   const overview = trpc.workflow.overview.useQuery(
     { viewerId: userId, roomId: mine ? undefined : (roomId ?? undefined) },
@@ -250,60 +261,97 @@ export function useTaskWorkflow(
       </button>
     );
   }
-  const button =
-    web && (mine || roomId) ? (
+  function link(room: number | null, full = false) {
+    if (!web) return null;
+    return (
       <button
         type="button"
-        className="inline-flex items-center gap-1 rounded-lg bg-teal-50 px-2 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-100"
-        onClick={() => setBoard(true)}
+        className={`inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-teal-700 text-white hover:bg-teal-800 font-semibold ${full ? "w-full px-3 py-2.5 text-sm" : "px-2.5 py-2 text-xs"}`}
+        onClick={() =>
+          navigate("/kanban/" + (room ?? "minhas"), {
+            state: { fromChat: true },
+          })
+        }
       >
-        <Columns3 className="size-4" />
-        Kanban
+        <Columns3 />
+        {full ? "Meu Kanban" : "Kanban"}
       </button>
-    ) : null;
-  function dialogs(items: Item[], name: string) {
-    if (!web) return null;
-    const openCount = items.filter(t => t.status === "pending").length;
-    return (
-      <>
-        {board && (
-          <Dialog open onOpenChange={setBoard}>
-            <DialogContent className="flex flex-col h-dvh max-w-full sm:max-w-full rounded-none bg-slate-50 p-0 gap-0">
-              <header className="px-5 py-4 bg-white border-b pr-12">
-                <DialogTitle className="text-xl">Kanban</DialogTitle>
-                <DialogDescription className="truncate">
-                  {name} · {openCount} em aberto
-                </DialogDescription>
-              </header>
-              {!overview.data ? (
-                <p className="p-5">
-                  {overview.isError
-                    ? "Não foi possível carregar os status."
-                    : "Carregando…"}
-                </p>
-              ) : (
-                <Board
-                  items={items}
-                  viewerId={userId!}
-                  roomId={mine ? undefined : (roomId ?? undefined)}
-                  stageOf={stageOf}
-                  edit={setEditing}
-                />
-              )}
-            </DialogContent>
-          </Dialog>
-        )}
-        {editing && (
-          <Editor
-            task={editing}
-            stage={stageOf(editing)}
-            close={() => setEditing(undefined)}
-          />
-        )}
-      </>
     );
   }
-  return { button, indicator, dialogs };
+  const editor = web && editing && (
+    <Editor
+      task={editing}
+      stage={stageOf(editing)}
+      close={() => setEditing(undefined)}
+    />
+  );
+
+  function page(
+    items: Item[],
+    name: string,
+    loading: boolean,
+    failed: boolean
+  ) {
+    const openCount = items.filter(t => t.status === "pending").length;
+    const card =
+      entry?.card && items.find(t => targetKey(target(t)) === entry.card);
+    return (
+      <main className="flex flex-col h-dvh bg-slate-50 pt-[env(safe-area-inset-top)]">
+        <header className="flex items-center gap-3 px-4 py-3 bg-white border-b">
+          <Button
+            variant="outline"
+            onClick={() =>
+              entry?.fromChat
+                ? window.history.back()
+                : navigate("/chat", { replace: true })
+            }
+          >
+            <ArrowLeft /> Voltar
+          </Button>
+          <div className="min-w-0">
+            <h1 className="text-lg font-semibold text-slate-900">Kanban</h1>
+            <p className="truncate text-sm text-slate-600">
+              {name} · {openCount} em aberto
+            </p>
+          </div>
+        </header>
+        {!web || failed || overview.isError ? (
+          <p role="alert" className="p-5">
+            Não foi possível abrir este quadro.
+          </p>
+        ) : loading || !overview.data ? (
+          <p role="status" className="p-5">
+            Carregando quadro…
+          </p>
+        ) : (
+          <Board
+            key={path}
+            items={items}
+            viewerId={userId!}
+            roomId={mine ? undefined : (roomId ?? undefined)}
+            stageOf={stageOf}
+            edit={task =>
+              navigate(path, {
+                state: { ...entry, card: targetKey(target(task)) },
+              })
+            }
+          />
+        )}
+        {web && !failed && card && (
+          <Editor
+            task={card}
+            stage={stageOf(card)}
+            close={() => {
+              // A save can finish after the user has already pressed Back.
+              if (window.history.state?.card === entry?.card)
+                window.history.back();
+            }}
+          />
+        )}
+      </main>
+    );
+  }
+  return { link, indicator, editor, page };
 }
 
 function Board({
@@ -319,6 +367,8 @@ function Board({
   stageOf: (t: Item) => Stage;
   edit: (t: Item) => void;
 }) {
+  const [allCompleted, setAllCompleted] = useState(false);
+  const period = allCompleted ? null : getReportPeriodRange("month");
   const activity = trpc.workflow.activity.useQuery(
     { viewerId, roomId },
     { gcTime: 0, refetchInterval: 30000 }
@@ -360,6 +410,7 @@ function Board({
     x: number;
     y: number;
     moving: boolean;
+    touch: boolean;
   } | null>(null);
   const skipClick = useRef(false);
   const [drag, setDrag] = useState<{
@@ -375,27 +426,50 @@ function Board({
       | Stage
       | undefined;
   }
+  // Keep native scrolling until the finger has held the card still.
+  const grid = useRef<HTMLDivElement>(null);
+  const hold = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    const element = grid.current!;
+    function preventScroll(event: TouchEvent) {
+      if (pointer.current?.moving && event.cancelable) event.preventDefault();
+    }
+    element.addEventListener("touchmove", preventScroll, { passive: false });
+    return () => {
+      window.clearTimeout(hold.current);
+      element.removeEventListener("touchmove", preventScroll);
+    };
+  }, []);
   function cancel() {
+    window.clearTimeout(hold.current);
     pointer.current = null;
     setDrag(undefined);
   }
   function controls(t: Item) {
     return {
+      onContextMenu(e: React.MouseEvent) {
+        if (pointer.current?.touch) e.preventDefault();
+      },
       onPointerDown(e: PointerEvent<HTMLButtonElement>) {
-        skipClick.current = false;
         if (!e.isPrimary || e.button !== 0 || save.isPending) return;
-        if (
-          e.pointerType !== "mouse" &&
-          !(e.target as Element).closest("[data-grip]")
-        )
-          return;
-        pointer.current = {
+        skipClick.current = false;
+        const start = {
           id: e.pointerId,
           x: e.clientX,
           y: e.clientY,
           moving: false,
+          touch: e.pointerType === "touch",
         };
+        pointer.current = start;
         e.currentTarget.setPointerCapture(e.pointerId);
+        if (start.touch) {
+          hold.current = window.setTimeout(() => {
+            if (pointer.current !== start) return;
+            start.moving = true;
+            skipClick.current = true;
+            setDrag({ item: t, x: start.x, y: start.y });
+          }, 280);
+        }
       },
       onPointerMove(e: PointerEvent<HTMLButtonElement>) {
         const start = pointer.current;
@@ -405,6 +479,7 @@ function Board({
           Math.hypot(e.clientX - start.x, e.clientY - start.y) < 6
         )
           return;
+        if (start.touch && !start.moving) return cancel();
         start.moving = true;
         skipClick.current = true;
         setDrag({ item: t, x: e.clientX, y: e.clientY, over: destination(e) });
@@ -441,11 +516,12 @@ function Board({
         ) : (
           <>
             <span className="hidden md:inline">
-              Arraste tarefas abertas entre as três primeiras colunas. Para
+              Arraste pelo cartão inteiro entre as três primeiras colunas. Para
               concluir ou reabrir, use a lista.
             </span>
             <span className="md:hidden">
-              Arraste tarefas abertas pela alça ⠿. Conclua ou reabra pela lista.
+              Toque para abrir. Pressione e arraste uma tarefa aberta para mudar
+              o status.
             </span>
           </>
         )}
@@ -466,7 +542,7 @@ function Board({
           </div>
           <div
             aria-hidden
-            className="pointer-events-none absolute z-30 rounded-xl shadow-xl border-2 border-teal-500 bg-white text-sm p-3 w-56 truncate"
+            className="pointer-events-none fixed z-30 rounded-xl shadow-xl border-2 border-teal-500 bg-white text-sm p-3 w-56 truncate"
             style={{
               left: Math.max(
                 4,
@@ -479,12 +555,15 @@ function Board({
           </div>
         </>
       )}
-      <div className="grid flex-1 min-h-0 gap-4 p-4 overflow-y-auto md:grid-cols-4 content-start md:content-stretch">
+      <div
+        ref={grid}
+        className="grid flex-1 min-h-0 gap-4 p-4 overflow-y-auto md:grid-cols-4 content-start md:content-stretch"
+      >
         {columns.map(s => {
           const done = s === "completed";
           const cards = items.filter(t =>
             done
-              ? t.status === "completed"
+              ? completedInWindow(t, period)
               : t.status === "pending" && stageOf(t) === s
           );
           return (
@@ -500,9 +579,22 @@ function Board({
                   {cards.length}
                 </span>
               </h3>
+              {done && (
+                <select
+                  aria-label="Período das tarefas concluídas"
+                  className="mb-3 w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm text-slate-700"
+                  value={allCompleted ? "all" : "month"}
+                  onChange={e => setAllCompleted(e.target.value === "all")}
+                >
+                  <option value="month">Últimos 30 dias</option>
+                  <option value="all">Todas as concluídas</option>
+                </select>
+              )}
               {!cards.length && (
                 <p className="text-sm text-slate-500 py-3 text-center">
-                  Sem tarefas
+                  {done && !allCompleted
+                    ? "Nenhuma conclusão nos últimos 30 dias"
+                    : "Sem tarefas"}
                 </p>
               )}
               {cards.map(t => (
@@ -511,17 +603,8 @@ function Board({
                   {...(done ? { onClick: () => edit(t) } : controls(t))}
                   data-card={targetKey(target(t))}
                   style={{ opacity: drag?.item === t ? 0.45 : 1 }}
-                  className={`select-none block w-full rounded-xl border border-slate-200 p-4 mb-3 bg-white shadow-sm text-left hover:border-teal-500 ${done ? "" : "cursor-grab active:cursor-grabbing"}`}
+                  className={`select-none [-webkit-touch-callout:none] block w-full rounded-xl border border-slate-200 p-4 mb-3 bg-white shadow-sm text-left hover:border-teal-500 ${done ? "" : "cursor-grab active:cursor-grabbing"}`}
                 >
-                  {!done && (
-                    <span
-                      data-grip
-                      title="Arrastar tarefa"
-                      className="float-right flex items-center justify-center size-5 ml-2 touch-none rounded-lg bg-slate-50 text-slate-500"
-                    >
-                      <GripVertical className="pointer-events-none" size={20} />
-                    </span>
-                  )}
                   <span className="block truncate text-xs font-semibold text-teal-700">
                     {target(t).kind === "personal"
                       ? "Pessoal"

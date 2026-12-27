@@ -63,6 +63,9 @@ function Router() {
       <Route path="/cleanup">
         <LazyRoute component={CleanupNames} />
       </Route>
+      <Route path="/kanban/:scope">
+        <LazyRoute component={ChatApp} />
+      </Route>
       <Route path="/chat">
         <LazyRoute component={ChatApp} />
       </Route>

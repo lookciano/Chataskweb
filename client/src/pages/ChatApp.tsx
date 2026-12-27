@@ -31,7 +31,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useLocation } from "wouter";
+import { useLocation, useRoute } from "wouter";
 import { toast } from "sonner";
 import { normalizeName } from "@/../../shared/normalizeNames";
 import { formatDateOnly } from "@/../../shared/dateOnly";
@@ -92,11 +92,14 @@ interface Participant {
 export default function ChatApp() {
   const { user, loading, identities, needsIdentity, selectIdentity, selecting, logout, isAuthenticated } = useAuth();
   const [, setLocation] = useLocation();
+  const [onBoard, boardParams] = useRoute("/kanban/:scope");
+  const boardScope = boardParams?.scope;
+  const boardRoom = boardScope && /^[1-9]\d*$/.test(boardScope) ? Number(boardScope) : null;
   const { theme, toggleTheme } = useTheme();
   const isPlatformAdmin = user?.role === "admin";
   const { notifyNewMessage, setLastMessageCount } = useMessageNotifications();
   usePushNotifications();
-  const [selectedRoom, setSelectedRoom] = useState<number | null>(null);
+  const [selectedRoom, setSelectedRoom] = useState<number | null>(boardRoom);
   const [messageInput, setMessageInput] = useState("");
   const [mentionOpen, setMentionOpen] = useState(false);
   const [mentionQuery, setMentionQuery] = useState("");
@@ -165,8 +168,9 @@ export default function ChatApp() {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const { widths, isResizing, handleMouseDown } = useResizableColumns();
   const utils = trpc.useUtils();
-  const viewingMine = isMobile ? mobileView === "myTasks" : showMyTasks;
-  const workflow = useTaskWorkflow(user?.id, selectedRoom, viewingMine);
+  const viewingMine = onBoard ? boardScope === "minhas" : (isMobile ? mobileView === "myTasks" : showMyTasks);
+  const taskRoom = onBoard ? boardRoom : selectedRoom;
+  const workflow = useTaskWorkflow(user?.id, taskRoom, viewingMine);
 
   // Queries
   const roomsQuery = trpc.chat.rooms.useQuery(undefined, {
@@ -190,13 +194,13 @@ export default function ChatApp() {
     }
   );
   const tasksQuery = trpc.tasks.list.useQuery(
-    { chatRoomId: selectedRoom || 0 },
-    { enabled: !!selectedRoom && !!user }
+    { chatRoomId: taskRoom || 0 },
+    { enabled: !!taskRoom && !!user }
   );
   const myTasksQuery = trpc.tasks.myTasks.useQuery(
     { status: undefined },
     {
-      enabled: !!user && (showMyTasks || (isMobile && mobileView === "myTasks")),
+      enabled: !!user && viewingMine,
       refetchOnWindowFocus: false,
       staleTime: 10_000,
     }
@@ -204,7 +208,7 @@ export default function ChatApp() {
   const personalTasksQuery = trpc.personalTasks.list.useQuery(
     { status: undefined },
     {
-      enabled: !!user && (showMyTasks || (isMobile && mobileView === "myTasks")),
+      enabled: !!user && viewingMine,
       refetchOnWindowFocus: false,
       staleTime: 10_000,
     }
@@ -465,7 +469,7 @@ export default function ChatApp() {
 
   // WhatsApp-style: opening a room clears unread for current user
   useEffect(() => {
-    if (!user?.id || !selectedRoom) return;
+    if (onBoard || !user?.id || !selectedRoom) return;
     if (!messages.length) return;
     // On mobile list view, don't auto-clear until user opens chat of that room
     if (isMobile && mobileView !== "chat") return;
@@ -482,7 +486,7 @@ export default function ChatApp() {
     return () => window.clearTimeout(tmr);
     // intentionally not depending on mutation object identity
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id, selectedRoom, messages, isMobile, mobileView]);
+  }, [user?.id, selectedRoom, messages, isMobile, mobileView, onBoard]);
 
   // Keep ref aligned for polling matching without stale closures
   useEffect(() => {
@@ -2374,10 +2378,15 @@ export default function ChatApp() {
     ? <><Sun /> Modo claro</>
     : <><Moon /> Modo escuro</>;
 
-  const workflowDialogs = workflow.dialogs(
-    viewingMine ? [...personalTasks, ...getFilteredMyTasks(myTasks)] : filteredTasks,
-    viewingMine ? "Minhas Tarefas" : roomsQuery.data?.find((r: any) => r.id === selectedRoom)?.name || "Tarefas"
-  );
+  if (onBoard) {
+    const scopeName = viewingMine ? "Minhas Tarefas" : roomsQuery.data?.find((room: any) => room.id === boardRoom)?.name;
+    return workflow.page(
+      viewingMine ? [...personalTasks, ...getFilteredMyTasks(myTasks)] : filteredTasks,
+      scopeName || "Tarefas da sala",
+      viewingMine ? myTasksQuery.isLoading || personalTasksQuery.isLoading : tasksQuery.isLoading,
+      viewingMine ? myTasksQuery.isError || personalTasksQuery.isError : !boardRoom || tasksQuery.isError
+    );
+  }
 
   const weeklySummaryDialog = (
     <Dialog open={showSummaryModal} onOpenChange={setShowSummaryModal}>
@@ -2428,6 +2437,7 @@ export default function ChatApp() {
                 </h1>
               </div>
               <div className="flex items-center gap-1 shrink-0">
+                {workflow.link(selectedRoom)}
                 {identityChip}
                 <button
                   onClick={() => setShowParticipantsModal(true)}
@@ -2468,7 +2478,7 @@ export default function ChatApp() {
                 <h1 className="text-base font-semibold text-slate-900">Tarefas</h1>
                 <p className="text-xs text-slate-500 truncate">{selectedRoomData?.name}</p>
               </div>
-              {workflow.button}
+              {workflow.link(taskRoom)}
               {identityChip}
             </>
           )}
@@ -2477,7 +2487,7 @@ export default function ChatApp() {
               <div className="flex-1 min-w-0">
                 <h1 className="text-sm font-semibold text-slate-900 sm:text-base">Minhas Tarefas</h1>
               </div>
-              {workflow.button}
+              {workflow.link(null)}
               {identityChip}
             </>
           )}
@@ -2487,6 +2497,7 @@ export default function ChatApp() {
         {mobileView === "rooms" && (
           <div className="flex-1 overflow-y-auto p-4 space-y-2">
             {firstVisit && welcome}
+            {workflow.link(null, true)}
             {roomsQuery.data?.map((room: any) => (
               <div key={room.id} className="flex items-center gap-1">
                 <button
@@ -3313,7 +3324,7 @@ export default function ChatApp() {
             </Card>
           </div>
         )}
-        {workflowDialogs}
+        {workflow.editor}
         {weeklySummaryDialog}
         {newPersonalTaskDialog}
         {editPersonalTaskDialog}
@@ -3394,6 +3405,7 @@ export default function ChatApp() {
             <ListTodo className="w-4 h-4 text-teal-600 shrink-0" />
             <span>Minhas Tarefas</span>
           </button>
+          {workflow.link(null, true)}
         </div>
 
         <div className="px-4 pt-3">
@@ -3457,11 +3469,12 @@ export default function ChatApp() {
           <>
             {/* Header with Participants Button */}
             <div className="bg-white border-b border-slate-200 p-4 flex items-center justify-between gap-3">
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <h2 className="text-base font-semibold text-slate-900 truncate">
                   {roomsQuery.data?.find((r: any) => r.id === selectedRoom)?.name}
                 </h2>
               </div>
+              {workflow.link(selectedRoom)}
               <button
                 onClick={() => setShowParticipantsModal(true)}
                 className="flex items-center gap-2 px-3 py-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors shrink-0"
@@ -3711,7 +3724,6 @@ export default function ChatApp() {
                 {completedCount > 0 && ` · ${completedCount} ${completedCount === 1 ? "concluída" : "concluídas"}`}
               </p>
             </div>
-            {workflow.button}
           </div>
         </div>
 
@@ -4103,7 +4115,7 @@ export default function ChatApp() {
                   <p className="text-xs text-slate-500">Todas as salas — {currentIdentityLabel}</p>
                 </div>
               </div>
-              {workflow.button}
+              {workflow.link(null)}
               <button
                 onClick={() => setShowMyTasks(false)}
                 className="icon-action text-slate-400 hover:text-slate-600"
@@ -4220,7 +4232,7 @@ export default function ChatApp() {
         </DialogContent>
       </Dialog>
 
-      {workflowDialogs}
+      {workflow.editor}
       {weeklySummaryDialog}
       {newPersonalTaskDialog}
       {editPersonalTaskDialog}
