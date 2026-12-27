@@ -37,7 +37,6 @@ export interface WeeklySummaryData {
 export async function generateWeeklySummary(data: WeeklySummaryData): Promise<string> {
   const prompt = buildSummaryPrompt(data);
   const response = await invokeLLM({
-    model: "gemini-2.5-flash",
     messages: [{ role: "user", content: prompt }],
     max_tokens: 3000,
   });
