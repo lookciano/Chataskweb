@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { toast } from "sonner";
 import { useLocation } from "wouter";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
@@ -18,6 +19,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
+  FileDown,
   CheckCircle2,
   Circle,
   Calendar,
@@ -72,6 +74,26 @@ export default function ProductivityReport() {
     { chatRoomId: selectedRoom || 0 },
     { enabled: !!selectedRoom && !!user }
   );
+
+  const [generating, setGenerating] = useState(false);
+  const room = roomsQuery.data?.find(room => room.id === selectedRoom);
+
+  async function exportPdf() {
+    if (!room || generating) return;
+    setGenerating(true);
+    try {
+      const [{ downloadTaskReport }, result] = await Promise.all([
+        import("@/lib/taskReportPdf"),
+        tasksQuery.refetch({ throwOnError: true }),
+      ]);
+      if (!result.data) throw new Error("Sem dados da sala");
+      await downloadTaskReport(result.data, room.name);
+    } catch {
+      toast.error("Não foi possível gerar o PDF. Confira a conexão e tente novamente.");
+    } finally {
+      setGenerating(false);
+    }
+  }
 
   const tasks = useMemo(() => {
     if (!tasksQuery.data) return [];
@@ -238,7 +260,7 @@ export default function ProductivityReport() {
 
         {/* Shared filters: one period controls cards, lists and both chart series. */}
         <div className="mb-8 flex flex-wrap gap-4">
-          <Select value={selectedRoom?.toString()} onValueChange={(v) => setSelectedRoom(parseInt(v))}>
+          <Select disabled={generating} value={selectedRoom?.toString()} onValueChange={(v) => setSelectedRoom(parseInt(v))}>
             <SelectTrigger className="w-full md:w-64 bg-white border-slate-200 border-2">
               <SelectValue placeholder="Selecione uma sala" />
             </SelectTrigger>
@@ -261,6 +283,17 @@ export default function ProductivityReport() {
               <SelectItem value="all">Todo o período</SelectItem>
             </SelectContent>
           </Select>
+          <Button
+            disabled={!room || generating}
+            onClick={exportPdf}
+            className="h-10 w-full bg-teal-700 text-white hover:bg-teal-800 md:ml-auto md:w-auto"
+            aria-describedby="pdf-scope"
+          >
+            <FileDown /> {generating ? "Gerando PDF…" : "Gerar relatório em PDF"}
+          </Button>
+          <p id="pdf-scope" className="w-full text-sm text-slate-600 md:text-right">
+            {room ? "O PDF reúne todos os responsáveis da sala, as criações e conclusões dos últimos 30 dias e todas as pendências, independentemente dos filtros da tela." : "Selecione uma sala para gerar o PDF."}
+          </p>
         </div>
 
         {selectedRoom && (
