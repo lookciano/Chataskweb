@@ -1,3 +1,4 @@
+import { WhatsAppIcon, WhatsAppShare } from "@/components/WhatsAppShare";
 import { Welcome } from "@/components/Welcome";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useTaskWorkflow } from "@/components/TaskWorkflow";
@@ -100,6 +101,11 @@ export default function ChatApp() {
   const { notifyNewMessage, setLastMessageCount } = useMessageNotifications();
   usePushNotifications();
   const [selectedRoom, setSelectedRoom] = useState<number | null>(boardRoom);
+  const [whatsApp, setWhatsApp] = useState<{
+    text: string;
+    justSent: boolean;
+    userId: number;
+  } | null>(null);
   const [messageInput, setMessageInput] = useState("");
   const [mentionOpen, setMentionOpen] = useState(false);
   const [mentionQuery, setMentionQuery] = useState("");
@@ -2089,8 +2095,8 @@ export default function ChatApp() {
     }
   };
 
-  const handleSendMessage = async () => {
-    if (!messageInput.trim() || !selectedRoom) return;
+  const handleSendMessage = async (shareAlso = false) => {
+    if (!messageInput.trim() || !selectedRoom || !user || sendMessageMutation.isPending) return;
 
     // Validar se usuário tem nome definido
     if (!displayName || !displayName.trim()) {
@@ -2111,8 +2117,10 @@ export default function ChatApp() {
         replyToId: replyId || undefined,
       });
 
-      // Limpar input imediatamente
-      setMessageInput("");
+      if (shareAlso) {
+        setWhatsApp({ text: messageContent, userId: user.id, justSent: true });
+      }
+      setMessageInput(current => current === messageContent ? "" : current);
       closeMentionMenu();
       requestAnimationFrame(() => {
         const el = messageInputRef.current;
@@ -2387,6 +2395,44 @@ export default function ChatApp() {
       viewingMine ? myTasksQuery.isError || personalTasksQuery.isError : !boardRoom || tasksQuery.isError
     );
   }
+
+  const whatsAppDialog = whatsApp && whatsApp.userId === user.id && (
+    <WhatsAppShare {...whatsApp} close={() => setWhatsApp(null)} />
+  );
+  const sendButtons = (
+    <>
+      <button
+        type="button"
+        aria-label="Enviar no ChaTask e compartilhar pelo WhatsApp"
+        title="Enviar no ChaTask e compartilhar pelo WhatsApp"
+        className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg bg-[#107747] text-white hover:bg-[#095f37] disabled:opacity-50"
+        disabled={!messageInput.trim() || sendMessageMutation.isPending}
+        onClick={() => void handleSendMessage(true)}
+      >
+        <WhatsAppIcon />
+      </button>
+      <Button
+        onClick={() => void handleSendMessage()}
+        disabled={!messageInput.trim() || sendMessageMutation.isPending}
+        className="bg-teal-600 hover:bg-teal-700 text-white shadow-none min-h-11 shrink-0"
+      >
+        Enviar
+      </Button>
+    </>
+  );
+  const shareMessage = (msg: Message) => (
+    <button
+      type="button"
+      aria-label="Compartilhar pelo WhatsApp"
+      title="Compartilhar pelo WhatsApp"
+      className={`icon-action transition-opacity md:opacity-0 md:group-hover:opacity-100 ${
+        msg.senderId === user.id ? "text-white" : "text-teal-700"
+      }`}
+      onClick={() => setWhatsApp({ text: msg.content, userId: user.id, justSent: false })}
+    >
+      <WhatsAppIcon />
+    </button>
+  );
 
   const weeklySummaryDialog = (
     <Dialog open={showSummaryModal} onOpenChange={setShowSummaryModal}>
@@ -2844,6 +2890,7 @@ export default function ChatApp() {
                                 >
                                   <Reply className="w-3 h-3" />
                                 </button>
+                                {shareMessage(msg)}
                                 {renderDeleteMessageButton(msg)}
                               </div>
                             </div>
@@ -2918,13 +2965,7 @@ export default function ChatApp() {
                     rows={1}
                     className="flex-1 min-h-[44px] max-h-[6.5rem] resize-none overflow-y-hidden py-2.5 leading-5"
                   />
-                  <Button
-                    onClick={handleSendMessage}
-                    disabled={!messageInput.trim()}
-                    className="bg-teal-600 hover:bg-teal-700 text-white shadow-none min-h-11 px-4 shrink-0"
-                  >
-                    Enviar
-                  </Button>
+                  {sendButtons}
                 </div>
               </div>
             </div>
@@ -3324,6 +3365,7 @@ export default function ChatApp() {
             </Card>
           </div>
         )}
+        {whatsAppDialog}
         {workflow.editor}
         {weeklySummaryDialog}
         {newPersonalTaskDialog}
@@ -3611,6 +3653,7 @@ export default function ChatApp() {
                                 >
                                   <Reply className="w-3 h-3" />
                                 </button>
+                                {shareMessage(msg)}
                                 {renderDeleteMessageButton(msg)}
                               </div>
                             </div>
@@ -3685,13 +3728,7 @@ export default function ChatApp() {
                     rows={1}
                     className="flex-1 min-h-[44px] max-h-[6.5rem] resize-none overflow-y-hidden py-2.5 leading-5"
                   />
-                  <Button
-                    onClick={handleSendMessage}
-                    disabled={!messageInput.trim()}
-                    className="bg-teal-600 hover:bg-teal-700 text-white shadow-none min-h-11 shrink-0"
-                  >
-                    Enviar
-                  </Button>
+                  {sendButtons}
                 </div>
               </div>
             </div>
@@ -4232,6 +4269,7 @@ export default function ChatApp() {
         </DialogContent>
       </Dialog>
 
+      {whatsAppDialog}
       {workflow.editor}
       {weeklySummaryDialog}
       {newPersonalTaskDialog}
