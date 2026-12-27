@@ -1,3 +1,4 @@
+import { workflowRouter } from "./workflow";
 import { COOKIE_NAME, ONE_YEAR_MS } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
@@ -72,6 +73,7 @@ async function assertCanManageRoom(
 
 
 export const appRouter = router({
+  workflow: workflowRouter,
   system: systemRouter,
   personalTasks: router({
     list: protectedProcedure
