@@ -1,3 +1,4 @@
+import {waRouter} from "./wa-pilot";
 import { workflowRouter } from "./workflow";
 import { COOKIE_NAME, ONE_YEAR_MS } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
@@ -73,6 +74,7 @@ async function assertCanManageRoom(
 
 
 export const appRouter = router({
+  wa: waRouter,
   workflow: workflowRouter,
   system: systemRouter,
   personalTasks: router({

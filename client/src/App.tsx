@@ -5,6 +5,7 @@ import { lazy, Suspense, type ComponentType } from "react";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 
+const WhatsApp = lazy(() => import("./pages/WhatsApp"));
 const ChatApp = lazy(() => import("./pages/ChatApp"));
 const LoginPage = lazy(() => import("./pages/LoginPage"));
 const RegisterPage = lazy(() => import("./pages/RegisterPage"));
@@ -42,6 +43,7 @@ function LazyRoute({
 function Router() {
   return (
     <Switch>
+      <Route path="/whatsapp"><LazyRoute component={WhatsApp} /></Route>
       <Route path="/login">
         <LazyRoute component={LoginPage} />
       </Route>

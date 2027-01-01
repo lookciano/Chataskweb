@@ -1,3 +1,5 @@
+import {mountBridge} from "../wa-relay";
+import {startWa} from "../wa-pilot";
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
@@ -35,6 +37,7 @@ async function findAvailablePort(startPort: number = 3000): Promise<number> {
 
 async function startServer() {
   const app = express();
+  await startWa().catch(()=>console.error("Piloto WhatsApp indisponível"));
   const server = createServer(app);
   // Render / reverse proxies terminate TLS; needed for secure cookies + correct protocol.
   app.set("trust proxy", 1);
@@ -75,6 +78,7 @@ async function startServer() {
     res.status(200).json({ ok: true });
   });
 
+  mountBridge(app);
   registerStorageProxy(app);
   // Rate-limit only abusive/high-risk entry points. Normal LLM task extraction
   // and spelling correction remain available because they are core features.

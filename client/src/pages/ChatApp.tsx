@@ -1,3 +1,4 @@
+import { WaLink } from "@/components/WaLink";
 import { WhatsAppIcon, WhatsAppShare } from "@/components/WhatsAppShare";
 import { Welcome } from "@/components/Welcome";
 import { useTheme } from "@/contexts/ThemeContext";
@@ -2544,6 +2545,7 @@ export default function ChatApp() {
           <div className="flex-1 overflow-y-auto p-4 space-y-2">
             {firstVisit && welcome}
             {workflow.link(null, true)}
+            <WaLink />
             {roomsQuery.data?.map((room: any) => (
               <div key={room.id} className="flex items-center gap-1">
                 <button
@@ -3448,6 +3450,7 @@ export default function ChatApp() {
             <span>Minhas Tarefas</span>
           </button>
           {workflow.link(null, true)}
+            <WaLink />
         </div>
 
         <div className="px-4 pt-3">
