@@ -13,7 +13,7 @@ export function WaLink() {
       href="/whatsapp"
     >
       <MessageCircle size={17} />
-      WhatsApp IA <span className="ml-auto text-xs">Piloto</span>
+      WhatsApp IA
     </a>
   ) : null;
 }

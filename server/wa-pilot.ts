@@ -1,20 +1,28 @@
-import { bridgeEnabled, relay, digest } from "./wa-relay";
+import * as device from "./wa-device";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { protectedProcedure, router } from "./_core/trpc";
 import { invokeLLM } from "./_core/llm";
-import { getDb, getChatRoomsForUser, getParticipants, isRoomAdmin } from "./db";
+import {
+  getDb,
+  getUserByEmail,
+  getUserById,
+  getChatRoomsForUser,
+  getParticipants,
+  isRoomAdmin,
+} from "./db";
 import { stages } from "../shared/workflow";
 
-let activated = 0;
-const owner = () => Number(process.env.WA_OWNER) || activated;
-const enabled = () =>
-  !!(
-    owner() &&
-    (bridgeEnabled() || (process.env.WAHA_API_KEY && process.env.WAHA_URL))
-  );
+const email = () => process.env.WA_CHAT_EMAIL?.trim().toLowerCase();
+let ownerId = 0;
+const owner = () => ownerId;
+const enabled = () => !!(owner() && device.configured());
+const permitted = (user: { id: number; email?: string | null }) =>
+  !!email() &&
+  user.id === owner() &&
+  user.email?.trim().toLowerCase() === email();
 const fail = (
   message: string,
   code: "FORBIDDEN" | "CONFLICT" | "BAD_REQUEST" = "BAD_REQUEST"
@@ -22,60 +30,38 @@ const fail = (
   throw new TRPCError({ code, message });
 };
 const admin = async (id: number, room: number) => {
-  if (id !== owner() || !enabled() || !(await isRoomAdmin(room, id)))
-    fail("Acesso restrito ao administrador do piloto.", "FORBIDDEN");
+  if (
+    id !== owner() ||
+    !enabled() ||
+    (await getUserById(id))?.email?.trim().toLowerCase() !== email() ||
+    !(await isRoomAdmin(room, id))
+  )
+    fail("Acesso restrito ao administrador do WhatsApp IA.", "FORBIDDEN");
 };
-const pilot = protectedProcedure.use(({ ctx, next }) => {
-  if (!enabled() || ctx.user.id !== owner())
-    fail("Piloto indisponível.", "FORBIDDEN");
+const reader = protectedProcedure.use(({ ctx, next }) => {
+  if (!permitted(ctx.user)) fail("WhatsApp IA indisponível.", "FORBIDDEN");
+  if (!ctx.passwordLogin)
+    fail(
+      "Para acessar o WhatsApp IA, saia do Chatask e entre novamente com e-mail e senha.",
+      "FORBIDDEN"
+    );
   ctx.res.setHeader("Cache-Control", "private, no-store");
+  return next();
+});
+const connectedProcedure = reader.use(({ next }) => {
+  if (!enabled()) fail("Conector no Render aguardando ativação.");
   return next();
 });
 const groupId = /^\d+(?:-\d+)?@g\.us$/;
 const jid = (v: any): string =>
   typeof v === "string" ? v : v?._serialized || "";
-async function wa(
-  path: string,
-  method = "GET",
-  body?: object,
-  optional = false
-) {
-  if (bridgeEnabled()) return relay(path, method, optional);
-  const qr = path.endsWith("/qr");
-  const r = await fetch(process.env.WAHA_URL + "/api/" + path, {
-    method,
-    headers: {
-      "X-Api-Key": process.env.WAHA_API_KEY!,
-      Accept: qr ? "image/png" : "application/json",
-      ...(body ? { "Content-Type": "application/json" } : {}),
-    },
-    body: body ? JSON.stringify(body) : undefined,
-    redirect: "error",
-    signal: AbortSignal.timeout(25000),
-  });
-  if (optional && r.status === 404) return null;
-  if (!r.ok) fail("WAHA indisponível. Confira a conexão e tente novamente.");
-  if (qr) {
-    if (!r.headers.get("content-type")?.includes("image/png"))
-      fail("QR indisponível.");
-    return (
-      "data:image/png;base64," +
-      Buffer.from(await r.arrayBuffer()).toString("base64")
-    );
-  }
-  return method === "GET" ? r.json() : null;
-}
-async function session() {
-  return wa("sessions/default", "GET", undefined, true);
-}
-async function groups() {
-  const rows = await wa("default/groups?exclude=participants");
-  return (Array.isArray(rows) ? rows : Object.values(rows))
-    .map((g: any) => ({
-      id: jid(g.id),
-      name: String(g.name || g.subject || jid(g.id)),
-    }))
-    .filter(g => groupId.test(g.id));
+const groups = device.groups;
+const session = device.status;
+async function canCollect() {
+  const l = await link(await getDb());
+  if (!l) return false;
+  await admin(owner(), l.room);
+  return true;
 }
 type Link = {
   token: string;
@@ -95,7 +81,7 @@ async function link(db: DB, lock = false): Promise<Link | undefined> {
   return (await rows(db, q))[0];
 }
 export async function prepareWa() {
-  if (!enabled() && !bridgeEnabled()) return;
+  if (!enabled()) return;
   const db = await getDb();
   await db.execute(
     sql`CREATE TABLE IF NOT EXISTS waPilot(ownerId INT PRIMARY KEY,token VARCHAR(40) NOT NULL, room INT NOT NULL, account VARCHAR(96) NOT NULL, groupId VARCHAR(96) NOT NULL,groupName VARCHAR(255) NOT NULL,startSec INT NOT NULL)`
@@ -177,19 +163,13 @@ async function members(room: number): Promise<{ id: number; name: string }[]> {
   }));
 }
 async function analyze(db: DB, l: Link, end: number): Promise<Report> {
-  const s = await session();
+  const s = session();
   if (s?.status !== "WORKING" || jid(s.me?.id) !== l.account)
     fail("Reconecte a conta vinculada.");
-  const raw = await wa(
-    "default/chats/" +
-      encodeURIComponent(l.groupId) +
-      "/messages?downloadMedia=false&limit=501&filter.timestamp.gte=" +
-      l.startSec +
-      "&filter.timestamp.lte=" +
-      (end - 1)
-  );
+  if (!device.settled()) fail("Aguardando sincronização do WhatsApp.");
+  const raw = await device.captured(l, end);
   if (!Array.isArray(raw) || raw.length >= 501)
-    fail("Volume excede o limite do piloto. Revisão necessária.");
+    fail("Volume excede o limite do WhatsApp IA. Revisão necessária.");
   const messages = selectText(raw, l, end);
   const base = { start: l.startSec, end, count: messages.length };
   if (!messages.length)
@@ -208,7 +188,8 @@ async function analyze(db: DB, l: Link, end: number): Promise<Report> {
     tasks,
     messages: messages.map((m, index) => ({ ...m, index })),
   });
-  if (content.length > 90000) fail("Conversa extensa demais para o piloto.");
+  if (content.length > 90000)
+    fail("Conversa extensa demais para o WhatsApp IA.");
   if ((await link(db))?.token !== l.token) fail("Vínculo removido.");
   const result = await invokeLLM({
     temperature: 0,
@@ -262,6 +243,7 @@ export async function daily(now = Math.floor(Date.now() / 1000)) {
     const db = await getDb(),
       l = await link(db);
     if (!l || l.startSec >= lastClose(now)) return;
+    if (!device.settled() && session().status === "WORKING") return;
     await admin(owner(), l.room);
     const end = Math.min(
       lastClose(now),
@@ -273,7 +255,10 @@ export async function daily(now = Math.floor(Date.now() / 1000)) {
       const fresh = await link(tx, true);
       if (fresh?.token !== l.token || fresh.startSec !== l.startSec) return;
       await tx.execute(
-        sql`INSERT INTO waDaily(token,endSec,report) VALUES(${l.token},${end},${JSON.stringify(report)})`
+        sql`INSERT INTO waDaily(token,endSec,report) VALUES(${l.token},${end},${device.seal(JSON.stringify(report), l.token + ":" + end)})`
+      );
+      await tx.execute(
+        sql`DELETE FROM waInbox WHERE token=${l.token} AND received<${end}`
       );
       await tx.execute(
         sql`UPDATE waPilot SET startSec=${end} WHERE token=${l.token}`
@@ -282,6 +267,7 @@ export async function daily(now = Math.floor(Date.now() / 1000)) {
         sql`DELETE FROM waDaily WHERE token=${l.token} AND endSec<${now - 14 * 86400}`
       );
     });
+    device.target(await link(db));
     lastError = "";
   } catch (e) {
     retryAfter = Date.now() + 300000;
@@ -294,69 +280,49 @@ export async function daily(now = Math.floor(Date.now() / 1000)) {
   }
 }
 export async function startWa() {
-  if (!enabled() && !bridgeEnabled()) return;
-  await prepareWa();
-  if (bridgeEnabled()) {
-    const db = await getDb();
-    await db.execute(
-      sql`CREATE TABLE IF NOT EXISTS waActivation(slot INT PRIMARY KEY,ownerId INT NOT NULL)`
-    );
-    const [a] = await rows(
-      db,
-      sql`SELECT ownerId FROM waActivation WHERE slot=1`
-    );
-    activated = Number(a?.ownerId) || 0;
+  if (!email()) return;
+  const user = await getUserByEmail(email()!);
+  if (!user || user.email?.trim().toLowerCase() !== email()) {
+    console.warn("Cadastro do WhatsApp IA WhatsApp não localizado");
+    return;
   }
+  ownerId = user.id;
+  if (!enabled()) {
+    console.info("WhatsApp IA aguardando configuração");
+    return;
+  }
+  await prepareWa();
+  await device.setupDevice();
+  device.target(await link(await getDb()));
+  void device.restore(owner(), canCollect).catch(() => {
+    lastError = "Falha ao restaurar a conexão do WhatsApp.";
+  });
   void daily();
   setInterval(() => void daily(), 60000).unref();
 }
 export const waRouter = router({
-  activate: protectedProcedure
-    .input(z.object({ code: z.string().length(48) }))
-    .mutation(async ({ ctx, input }) => {
-      if (
-        !bridgeEnabled() ||
-        owner() ||
-        digest(input.code) !== process.env.WA_ACTIVATE_SHA256
-      )
-        return fail("Código inválido ou piloto já ativado.", "FORBIDDEN");
-      const id = ctx.user.id;
-      const rooms = await getChatRoomsForUser(id, false);
-      if (
-        !(
-          await Promise.all(
-            rooms.map((r: { id: number }) => isRoomAdmin(r.id, id))
-          )
-        ).some(Boolean)
-      )
-        return fail("Você precisa administrar uma sala.", "FORBIDDEN");
-      const db = await getDb();
-      await db.execute(
-        sql`INSERT INTO waActivation(slot,ownerId) VALUES(1,${id})`
-      );
-      activated = id;
-      return true;
-    }),
-  available: protectedProcedure.query(
-    ({ ctx }) => enabled() && ctx.user.id === owner()
-  ),
-  state: pilot.query(async ({ ctx }) => {
+  available: protectedProcedure.query(({ ctx }) => permitted(ctx.user)),
+  state: reader.query(async ({ ctx }) => {
     const id = ctx.user.id,
       db = await getDb(),
-      l = await link(db);
+      l = enabled() ? await link(db) : undefined;
     const rooms: { id: number; name: string }[] = [];
     for (const r of await getChatRoomsForUser(id, false))
       if (await isRoomAdmin(r.id, id)) rooms.push({ id: r.id, name: r.name });
-    const s = await session().catch(() => ({ status: "OFFLINE" }));
+    const s = !enabled()
+      ? { status: "UNCONFIGURED", me: undefined }
+      : session();
     const working = s?.status === "WORKING" && !!jid(s.me?.id);
     const allowed = l && rooms.some(r => r.id === l.room);
     const reports: Report[] = allowed
       ? (
           await rows(
             db,
-            sql`SELECT report FROM waDaily WHERE token=${l.token} ORDER BY endSec DESC LIMIT 14`
+            sql`SELECT report,endSec FROM waDaily WHERE token=${l.token} ORDER BY endSec DESC LIMIT 14`
           )
-        ).map(r => JSON.parse(r.report))
+        ).map(r =>
+          JSON.parse(device.unseal(r.report, l.token + ":" + r.endSec))
+        )
       : [];
     return {
       rooms,
@@ -369,22 +335,15 @@ export const waRouter = router({
       people: allowed ? await members(l.room) : [],
       reports,
       error:
-        l && working && l.account !== jid(s.me.id)
+        l && working && l.account !== jid(s.me?.id)
           ? "Conta diferente. Desconecte e use a conta original."
           : lastError,
     };
   }),
-  connect: pilot.mutation(async () => {
-    const s = await session();
-    if (!s) await wa("sessions", "POST", { name: "default", start: true });
-    else if (s.status === "STOPPED") await wa("sessions/default/start", "POST");
-    else if (s.status === "FAILED")
-      await wa("sessions/default/restart", "POST");
-    else if (s.status === "SCAN_QR_CODE")
-      return String(await wa("default/auth/qr"));
-    return null;
-  }),
-  bind: pilot
+  connect: connectedProcedure.mutation(async () =>
+    device.connect(owner(), canCollect)
+  ),
+  bind: connectedProcedure
     .input(
       z.object({
         room: z.number().int().positive(),
@@ -405,21 +364,24 @@ export const waRouter = router({
       await db.execute(
         sql`INSERT INTO waPilot(ownerId,token,room,account,groupId,groupName,startSec) VALUES(${ctx.user.id},${randomUUID()},${input.room},${account},${group.id},${group.name.slice(0, 255)},${Math.floor(Date.now() / 1000) + 1})`
       );
+      device.target(await link(db));
+      retryAfter = 0;
       lastError = "";
     }),
-  disconnect: pilot.mutation(async () => {
+  disconnect: connectedProcedure.mutation(async () => {
     const db = await getDb();
     await db.transaction(async (tx: DB) => {
       const l = await link(tx, true);
       if (l) {
+        await tx.execute(sql`DELETE FROM waInbox WHERE token=${l.token}`);
         await tx.execute(sql`DELETE FROM waPilot WHERE ownerId=${owner()}`);
         await tx.execute(sql`DELETE FROM waDaily WHERE token=${l.token}`);
       }
     });
     lastError = "";
-    await wa("sessions/default", "DELETE", undefined, true);
+    await device.disconnect(owner());
   }),
-  decide: pilot
+  decide: connectedProcedure
     .input(
       z.object({
         token: z.string().uuid(),
@@ -443,7 +405,8 @@ export const waRouter = router({
           tx,
           sql`SELECT report FROM waDaily WHERE token=${l.token} AND endSec=${v.end} FOR UPDATE`
         );
-        const report: Report = row && JSON.parse(row.report),
+        const report: Report =
+            row && JSON.parse(device.unseal(row.report, l.token + ":" + v.end)),
           item = report?.items[v.index];
         if (!item || item.decision)
           return fail("Sugestão já decidida ou indisponível.", "CONFLICT");
@@ -507,7 +470,7 @@ export const waRouter = router({
         item.decision = v.approve ? "Aprovada" : "Recusada";
         item.decidedAt = Date.now();
         await tx.execute(
-          sql`UPDATE waDaily SET report=${JSON.stringify(report)} WHERE token=${l.token} AND endSec=${v.end}`
+          sql`UPDATE waDaily SET report=${device.seal(JSON.stringify(report), l.token + ":" + v.end)} WHERE token=${l.token} AND endSec=${v.end}`
         );
       });
     }),

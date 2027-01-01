@@ -232,6 +232,7 @@ export const appRouter = router({
           openId: user.openId,
           name: label,
           userId: user.id,
+          passwordLogin: true,
         });
 
         const cookieOptions = getSessionCookieOptions(ctx.req);

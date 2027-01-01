@@ -205,17 +205,11 @@ export default function WhatsApp() {
     [qr, image] = useState(""),
     [pairing, start] = useState(false);
   const web = !Capacitor.isNativePlatform();
-  const [code, setCode] = useState("");
+
   const access = trpc.wa.available.useQuery(undefined, {
     enabled: !!user && web,
     retry: false,
     gcTime: 0,
-  });
-  const activate = trpc.wa.activate.useMutation({
-    onSuccess: () => {
-      setCode("");
-      void access.refetch();
-    },
   });
   const q = trpc.wa.state.useQuery(undefined, {
     enabled: !!user && web && !!access.data,
@@ -226,7 +220,8 @@ export default function WhatsApp() {
   const d = q.data,
     connected = d?.status === "WORKING";
   const reload = () => {
-    void q.refetch();
+    if (access.data) void q.refetch();
+    else void access.refetch();
   };
   const connect = trpc.wa.connect.useMutation({
     onSuccess: r => {
@@ -269,12 +264,7 @@ export default function WhatsApp() {
     return () => clearTimeout(timer);
   }, [pairing, d?.status, qr, connect.isPending, connect.error]);
   const error =
-    activate.error ||
-    access.error ||
-    disconnect.error ||
-    connect.error ||
-    bind.error ||
-    q.error;
+    access.error || disconnect.error || connect.error || bind.error || q.error;
   return (
     <div className="h-[100dvh] overflow-y-auto bg-slate-50 text-slate-900 text-sm">
       <header className="bg-teal-950 text-white">
@@ -283,7 +273,7 @@ export default function WhatsApp() {
             <ArrowLeft size={18} />
             Chatask
           </a>
-          <span>Administrador · Piloto Web</span>
+          <span>Administrador da sala</span>
         </div>
       </header>
       <main className="mx-auto max-w-3xl space-y-4 px-4 pt-6 pb-24">
@@ -307,33 +297,9 @@ export default function WhatsApp() {
         ) : !user ? (
           <a href="/login">Entrar no Chatask</a>
         ) : !access.data ? (
-          <section className={box}>
-            <h2 className="text-lg font-semibold">
-              Ativar o piloto nesta conta
-            </h2>
-            <p>
-              Você está conectado como <b>{user.email || user.name}</b>. Somente
-              esta conta terá acesso à conexão. Confira o cadastro antes de
-              ativar.
-            </p>
-            <label className="block">
-              Código de ativação do Mac
-              <input
-                type="password"
-                autoComplete="off"
-                className={field}
-                value={code}
-                onChange={e => setCode(e.target.value.trim())}
-              />
-            </label>
-            <button
-              className={primary}
-              disabled={activate.isPending || code.length !== 48}
-              onClick={() => activate.mutate({ code })}
-            >
-              Ativar piloto
-            </button>
-          </section>
+          <p className={box}>WhatsApp IA indisponível para esta conta.</p>
+        ) : d?.status === "UNCONFIGURED" ? (
+          <p className={box}>Aguardando configuração da integração.</p>
         ) : (
           d && (
             <>
@@ -346,10 +312,16 @@ export default function WhatsApp() {
                     Conectar sua conta pessoal
                   </h2>
                   <p>
-                    O WAHA é um dispositivo vinculado não oficial. Ele pode ter
-                    acesso a outras conversas, e há risco de bloqueio da conta.
-                    O Chatask solicita mensagens somente do grupo confirmado.
+                    A conexão via Baileys não é oficial. O dispositivo vinculado
+                    pode ter acesso a outras conversas, e há risco de bloqueio
+                    da conta. O Chatask só guarda textos do grupo confirmado a
+                    partir do vínculo. Não há importação do histórico.
                   </p>
+                  {d.status === "FAILED" && (
+                    <p role="alert">
+                      Não foi possível manter a conexão. Gere um novo código.
+                    </p>
+                  )}
                   {pairing && d.status === "STARTING" && (
                     <p role="status">
                       Preparando QR Code… Aguarde alguns segundos.
@@ -378,7 +350,7 @@ export default function WhatsApp() {
                     {pairing ? "Atualizar QR Code" : "Gerar QR Code"}
                   </button>
                   {d.status === "OFFLINE" && (
-                    <p>Conector indisponível. Abra o piloto no Mac.</p>
+                    <p>Verifique a conexão do WhatsApp.</p>
                   )}
                 </section>
               )}

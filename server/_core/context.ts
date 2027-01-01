@@ -8,6 +8,7 @@ export type TrpcContext = {
   req: CreateExpressContextOptions["req"];
   res: CreateExpressContextOptions["res"];
   user: User | null;
+  passwordLogin?: boolean;
 };
 
 function parseCookieHeader(cookieHeader: string | undefined): Map<string, string> {
@@ -33,6 +34,7 @@ export async function createContext(
   opts: CreateExpressContextOptions
 ): Promise<TrpcContext> {
   let user: User | null = null;
+  let passwordLogin = false;
 
   try {
     const cookies = parseCookieHeader(opts.req.headers.cookie);
@@ -44,6 +46,7 @@ export async function createContext(
       const dbUser = await db.getUserById(session.userId);
       if (dbUser) {
         user = dbUser;
+        passwordLogin = session.passwordLogin === true;
       }
     }
   } catch (error) {
@@ -55,5 +58,6 @@ export async function createContext(
     req: opts.req,
     res: opts.res,
     user,
+    passwordLogin,
   };
 }

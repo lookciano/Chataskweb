@@ -49,10 +49,10 @@ it("descarta mídia e mensagens temporárias marcadas", () => {
     )
   ).toEqual([]);
 });
-it("bloqueia acesso fora da conta ativada antes de consultar o WAHA", async () => {
-  vi.stubEnv("WA_OWNER", "4");
-  vi.stubEnv("WAHA_API_KEY", "test");
-  vi.stubEnv("WAHA_URL", "http://localhost");
+it("bloqueia acesso fora da conta ativada antes de consultar o WhatsApp", async () => {
+  vi.stubEnv("WA_CHAT_EMAIL", "pilot@example.invalid");
+  vi.stubEnv("WA_DEVICE_KEY", "01".repeat(32));
+
   try {
     const c = waRouter.createCaller({ user: { id: 1 } } as any);
     expect(await c.available()).toBe(false);
@@ -62,4 +62,45 @@ it("bloqueia acesso fora da conta ativada antes de consultar o WAHA", async () =
   } finally {
     vi.unstubAllEnvs();
   }
+});
+import { seal, unseal, textEvent } from "./wa-device";
+it("restaura texto cifrado apenas no contexto original", () => {
+  vi.stubEnv("WA_DEVICE_KEY", "10".repeat(32));
+  try {
+    const value = seal("Exemplo de atividade", "grupo-a");
+    expect(value).not.toContain("Exemplo");
+    expect(unseal(value, "grupo-a")).toBe("Exemplo de atividade");
+    expect(() => unseal(value, "grupo-b")).toThrow();
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+it("isola eventos do grupo e ignora texto temporário, imagens e privados", () => {
+  const e = {
+    key: { id: "a", remoteJid: groupId },
+    messageTimestamp: 300,
+    message: { conversation: "Solicitar cotação" },
+  };
+  expect(textEvent(e, groupId)?.body).toBe("Solicitar cotação");
+  expect(textEvent(e, "222@g.us")).toBeUndefined();
+  expect(
+    textEvent(
+      { ...e, key: { ...e.key, remoteJid: "9@s.whatsapp.net" } },
+      groupId
+    )
+  ).toBeUndefined();
+  expect(
+    textEvent(
+      {
+        ...e,
+        message: {
+          extendedTextMessage: { text: "x", contextInfo: { expiration: 60 } },
+        },
+      },
+      groupId
+    )
+  ).toBeUndefined();
+  expect(
+    textEvent({ ...e, message: { imageMessage: { caption: "x" } } }, groupId)
+  ).toBeUndefined();
 });
