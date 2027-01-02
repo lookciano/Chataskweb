@@ -1,3 +1,4 @@
+import { startWa } from "../wa-pilot";
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
@@ -35,6 +36,7 @@ async function findAvailablePort(startPort: number = 3000): Promise<number> {
 
 async function startServer() {
   const app = express();
+  await startWa().catch(()=>console.error("Integração WhatsApp indisponível"));
   const server = createServer(app);
   // Render / reverse proxies terminate TLS; needed for secure cookies + correct protocol.
   app.set("trust proxy", 1);

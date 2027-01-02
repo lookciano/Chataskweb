@@ -7,6 +7,7 @@ export type LocalSessionPayload = {
   appId: string;
   name: string;
   userId: number;
+  passwordLogin?: boolean;
 };
 
 function getSessionSecret() {
@@ -29,6 +30,7 @@ export async function createLocalSessionToken(
     appId: payload.appId || ENV.appId || "chataskweb",
     name: payload.name || "",
     userId: payload.userId,
+    ...(payload.passwordLogin ? { passwordLogin: true } : {}),
   })
     .setProtectedHeader({ alg: "HS256", typ: "JWT" })
     .setIssuedAt(Math.floor(issuedAt / 1000))
@@ -59,6 +61,7 @@ export async function verifyLocalSessionToken(
       appId: typeof appId === "string" && appId ? appId : ENV.appId || "chataskweb",
       name: typeof name === "string" ? name : "",
       userId,
+      ...(payload.passwordLogin === true ? { passwordLogin: true } : {}),
     };
   } catch (error) {
     console.warn("[Auth] Local session verification failed", String(error));
