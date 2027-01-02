@@ -1,4 +1,3 @@
-import {TravelButton,isIOS} from "@/components/Travel";
 import { WhatsAppIcon, WhatsAppShare } from "@/components/WhatsAppShare";
 import { Welcome } from "@/components/Welcome";
 import { useTheme } from "@/contexts/ThemeContext";
@@ -177,9 +176,6 @@ export default function ChatApp() {
   const utils = trpc.useUtils();
   const viewingMine = onBoard ? boardScope === "minhas" : (isMobile ? mobileView === "myTasks" : showMyTasks);
   const taskRoom = onBoard ? boardRoom : selectedRoom;
-  useEffect(() => {
-    if (isIOS && user?.id) window.dispatchEvent(new CustomEvent("travel-room", { detail: taskRoom }));
-  }, [taskRoom, user?.id]);
   const workflow = useTaskWorkflow(user?.id, taskRoom, viewingMine);
 
   // Queries
@@ -2548,7 +2544,6 @@ export default function ChatApp() {
           <div className="flex-1 overflow-y-auto p-4 space-y-2">
             {firstVisit && welcome}
             {workflow.link(null, true)}
-            <TravelButton />
             {roomsQuery.data?.map((room: any) => (
               <div key={room.id} className="flex items-center gap-1">
                 <button
@@ -3453,7 +3448,6 @@ export default function ChatApp() {
             <span>Minhas Tarefas</span>
           </button>
           {workflow.link(null, true)}
-            <TravelButton />
         </div>
 
         <div className="px-4 pt-3">
